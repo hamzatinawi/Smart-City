@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Interactive Smart City — CSCI452</title>
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Import Map for Three.js and Addons (No build tools required) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Floating HUD Overlay (Top-Left Corner) -->
+  <div id="hud">
+    <h1>Smart City — CSCI452</h1>
+    <p class="subtitle">Nile University Computer Graphics</p>
+
+    <!-- Part 3: Day / Night Toggle Control -->
+    <div class="hud-section">
+      <button id="toggle-day-night" type="button">Toggle Day / Night</button>
+      <span id="time-status">Mode: Day</span>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TEAMMATE 2 UI HOOK: Building Info Card     -->
+    <!-- ========================================== -->
+    <div id="building-info-panel" class="hud-section placeholder-box">
+      <h2>Building Info</h2>
+      <p id="building-info-text">Click a smart building to inspect details.</p>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TEAMMATE 3 UI HOOK: Traffic Light Controls -->
+    <!-- ========================================== -->
+    <div id="traffic-controls-panel" class="hud-section placeholder-box">
+      <h2>Traffic Control</h2>
+      <div id="traffic-buttons">
+        <!-- Teammate 3: Add traffic light control buttons here -->
+        <p class="placeholder-note">Traffic light controls will appear here.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main ES Module Entry Point -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
