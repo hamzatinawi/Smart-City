@@ -1,6 +1,9 @@
 import { initScene } from './sceneSetup.js';
 import { createEnvironment } from './environment.js';
 import { setupDayNight } from './dayNight.js';
+import { createTrafficLights, getLightState, setLightState } from './trafficLights.js';
+import { createVehicles } from './vehicles.js';
+import { startAnimationLoop } from './animationLoop.js';
 
 // 1. Initialize core Three.js Scene, Camera, Renderer, and OrbitControls
 const { scene, camera, renderer, controls } = initScene();
@@ -25,25 +28,20 @@ setupDayNight(scene, streetLamps);
 // ==========================================
 // TEAMMATE 3 MODULE: Animated Vehicles & Traffic Lights
 // ==========================================
-// Example integration steps for Teammate 3:
-// 1. Import your module at the top, e.g.:
-//    import { createTrafficSystem, updateTraffic } from './traffic.js';
-// 2. Initialize vehicles and traffic lights here:
-//    const trafficState = createTrafficSystem(scene);
-// 3. Add traffic light buttons inside `#traffic-buttons` in index.html.
-// 4. Call `updateTraffic(trafficState)` inside the animate() loop below.
+const trafficController = createTrafficLights(scene);
+const vehicleSystem = createVehicles(scene, trafficController);
+
+// Global/window helpers for UI buttons and external module integration
+window.toggleTrafficMode = () => trafficController.toggleAutoMode();
+window.switchTrafficLight = () => trafficController.toggleTrafficLights();
+window.setTrafficLightState = (direction, state, options) =>
+  setLightState(trafficController, direction, state, options);
+window.getTrafficLightState = (direction, intersection) =>
+  getLightState(trafficController, direction, intersection);
+window.trafficController = trafficController;
 
 // 4. Main Animation Loop
-function animate() {
-  requestAnimationFrame(animate);
-
-  // Update OrbitControls damping
-  controls.update();
-
-  // Teammate 3: Update vehicle movement & traffic signals here
-
-  // Render the scene from the camera's perspective
-  renderer.render(scene, camera);
-}
-
-animate();
+startAnimationLoop(renderer, scene, camera, controls, [
+  (deltaTime) => trafficController.update(deltaTime),
+  (deltaTime) => vehicleSystem.update(deltaTime),
+]);
