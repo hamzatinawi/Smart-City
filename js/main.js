@@ -1,6 +1,8 @@
 import { initScene } from './sceneSetup.js';
 import { createEnvironment } from './environment.js';
 import { setupDayNight } from './dayNight.js';
+import { createBuildings, updateBuildings } from './buildings.js';
+import { setupBuildingSelection } from './interaction.js';
 
 // 1. Initialize core Three.js Scene, Camera, Renderer, and OrbitControls
 const { scene, camera, renderer, controls } = initScene();
@@ -11,16 +13,9 @@ const streetLamps = createEnvironment(scene);
 // 3. Setup Day / Night Lighting System & UI Toggle
 setupDayNight(scene, streetLamps);
 
-// ==========================================
-// TEAMMATE 2 MODULE: Smart Buildings & Raycasting
-// ==========================================
-// Example integration steps for Teammate 2:
-// 1. Import your module at the top, e.g.:
-//    import { createBuildings, setupBuildingSelection } from './buildings.js';
-// 2. Call your setup functions here using `scene` and `camera`:
-//    const buildings = createBuildings(scene);
-//    setupBuildingSelection(camera, buildings);
-// 3. Update `#building-info-text` in index.html when a building is clicked.
+// 4. Smart Buildings, Raycasting Selection & Building Info HUD
+const buildings = createBuildings(scene);
+setupBuildingSelection(camera, renderer, buildings);
 
 // ==========================================
 // TEAMMATE 3 MODULE: Animated Vehicles & Traffic Lights
@@ -33,12 +28,15 @@ setupDayNight(scene, streetLamps);
 // 3. Add traffic light buttons inside `#traffic-buttons` in index.html.
 // 4. Call `updateTraffic(trafficState)` inside the animate() loop below.
 
-// 4. Main Animation Loop
+// 5. Main Animation Loop
 function animate() {
   requestAnimationFrame(animate);
 
   // Update OrbitControls damping
   controls.update();
+
+  // Spin the wind turbine of the smart power plant
+  updateBuildings(performance.now() / 1000);
 
   // Teammate 3: Update vehicle movement & traffic signals here
 
