@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setBuildingsNightMode } from './buildings.js';
 
 let isDay = true;
 let sceneRef = null;
@@ -59,6 +60,9 @@ function applyLightingMode() {
 
     if (statusLabel) statusLabel.textContent = 'Mode: Night';
   }
+
+  // Light up (or switch off) the building windows to match the mode
+  setBuildingsNightMode(!isDay);
 }
 
 /**
