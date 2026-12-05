@@ -9,7 +9,7 @@ A modular **3D Interactive Smart City** built with **Three.js** using pure HTML,
 | Member | Assigned Module(s) | Files |
 | :--- | :--- | :--- |
 | **Hamza Ahmed Ismael** | Scene Setup, Environment & Textures, Day/Night Lighting System, Repo & Docs | `index.html`, `style.css`, `textures/`, `js/sceneSetup.js`, `js/environment.js`, `js/dayNight.js`, `js/main.js`, `README.md` |
-| **Teammate 2** *(add name)* | Smart Buildings, Raycasting Selection & Building Info HUD | `js/buildings.js`, `js/interaction.js`, `js/ui.js`, building textures in `textures/` *(hooked in `js/main.js` & `#building-info-panel`)* |
+| **Mohamed Amr Youssef**| Smart Buildings, Raycasting Selection & Building Info HUD | `js/buildings.js`, `js/interaction.js`, `js/ui.js`, building textures in `textures/` *(hooked in `js/main.js` & `#building-info-panel`)* |
 | **Teammate 3** *(TBD)* | Animated Vehicles & Traffic Light System + Traffic Controls HUD | `js/traffic.js` *(hooked in `js/main.js` & `#traffic-controls-panel`)* |
 
 ---
