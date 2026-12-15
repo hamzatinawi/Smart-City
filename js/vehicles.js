@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 
 const ROAD_Y = 0.02;
-const LANE_MIN_S = -40;
-const LANE_MAX_S = 40;
-const LANE_LENGTH = LANE_MAX_S - LANE_MIN_S; // 80 units matching environment.js ground
+const LANE_MIN_S = -56;
+const LANE_MAX_S = 56;
+const LANE_LENGTH = LANE_MAX_S - LANE_MIN_S; // 112 units spanning tunnel-to-tunnel
+const TUNNEL_HIDE_S = 54.5; // Completely hidden inside the 49..65 highway tunnels
 const STOP_LINE_S = -5.1; // Right before the zebra crosswalks & stop lines at +/-5.0
 
 // Right-hand driving lane definitions matching environment.js (roadWidth = 8, lanes at +/-2)
@@ -36,27 +37,31 @@ const LANE_CONFIGS = {
 
 const VEHICLE_PRESETS = [
   // Southbound lane (x = -2, moving +Z)
-  { type: 'bus', direction: 'SOUTH', s: -28, color: 0xf59e0b, maxSpeed: 6.0 },
-  { type: 'car', direction: 'SOUTH', s: -14, color: 0xef4444, maxSpeed: 8.6 },
-  { type: 'car', direction: 'SOUTH', s: 12, color: 0x3b82f6, maxSpeed: 8.2 },
+  { type: 'bus', direction: 'SOUTH', s: -44, color: 0xf59e0b, maxSpeed: 6.0 },
+  { type: 'car', direction: 'SOUTH', s: -24, color: 0xef4444, maxSpeed: 8.6 },
+  { type: 'car', direction: 'SOUTH', s: -12, color: 0x6366f1, maxSpeed: 8.1 },
+  { type: 'car', direction: 'SOUTH', s: 16, color: 0x3b82f6, maxSpeed: 8.2 },
 
   // Northbound lane (x = +2, moving -Z)
-  { type: 'car', direction: 'NORTH', s: -32, color: 0x10b981, maxSpeed: 8.4 },
-  { type: 'bus', direction: 'NORTH', s: -16, color: 0x0ea5e9, maxSpeed: 5.8 },
+  { type: 'car', direction: 'NORTH', s: -46, color: 0x10b981, maxSpeed: 8.4 },
+  { type: 'bus', direction: 'NORTH', s: -22, color: 0x0ea5e9, maxSpeed: 5.8 },
   { type: 'car', direction: 'NORTH', s: 18, color: 0xeab308, maxSpeed: 8.8 },
+  { type: 'car', direction: 'NORTH', s: 36, color: 0x22d3ee, maxSpeed: 8.3 },
 
   // Eastbound lane (z = +2, moving +X)
-  { type: 'car', direction: 'EAST', s: -24, color: 0x8b5cf6, maxSpeed: 8.5 },
-  { type: 'car', direction: 'EAST', s: -10, color: 0xf97316, maxSpeed: 8.0 },
-  { type: 'bus', direction: 'EAST', s: 20, color: 0xdc2626, maxSpeed: 6.1 },
+  { type: 'car', direction: 'EAST', s: -42, color: 0x8b5cf6, maxSpeed: 8.5 },
+  { type: 'car', direction: 'EAST', s: -18, color: 0xf97316, maxSpeed: 8.0 },
+  { type: 'bus', direction: 'EAST', s: 18, color: 0xdc2626, maxSpeed: 6.1 },
+  { type: 'car', direction: 'EAST', s: 38, color: 0x84cc16, maxSpeed: 8.4 },
 
   // Westbound lane (z = -2, moving -X)
-  { type: 'bus', direction: 'WEST', s: -30, color: 0x14b8a6, maxSpeed: 5.9 },
-  { type: 'car', direction: 'WEST', s: -12, color: 0xe2e8f0, maxSpeed: 8.7 },
+  { type: 'bus', direction: 'WEST', s: -45, color: 0x14b8a6, maxSpeed: 5.9 },
+  { type: 'car', direction: 'WEST', s: -20, color: 0xe2e8f0, maxSpeed: 8.7 },
   { type: 'car', direction: 'WEST', s: 14, color: 0xec4899, maxSpeed: 8.3 },
+  { type: 'car', direction: 'WEST', s: 36, color: 0xfbbf24, maxSpeed: 8.6 },
 
   // Emergency Ambulance (starts in Northbound lane, triggers signal preemption)
-  { type: 'ambulance', direction: 'NORTH', s: -38, color: 0xf8fafc, maxSpeed: 11.2, isEmergency: true },
+  { type: 'ambulance', direction: 'NORTH', s: -36, color: 0xf8fafc, maxSpeed: 11.2, isEmergency: true },
 ];
 
 /**
@@ -598,6 +603,8 @@ export function updateVehicles(vehicleSystem, deltaTime, elapsedTime = 0) {
         vehicle.s -= LANE_LENGTH;
       }
 
+      // Hide only while deep inside the dark tunnel portal so wrapping is invisible
+      vehicle.mesh.visible = Math.abs(vehicle.s) < TUNNEL_HIDE_S;
       syncVehicleTransform(vehicle);
 
       // Rotate all 4 wheels proportionally to distance traveled

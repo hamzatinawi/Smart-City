@@ -74,6 +74,7 @@ const hud =
 window.toggleTrafficMode = () => trafficController.toggleAutoMode();
 window.switchTrafficLight = () => trafficController.toggleTrafficLights();
 window.triggerEmergencyDemo = () => vehicleSystem.triggerEmergencyDemo?.();
+window.toggleDroneView = () => droneController?.toggle?.();
 window.toggleDronePatrol = () => droneController?.toggle?.();
 window.toggleSmartFog = () => fogController?.toggle?.();
 window.setTrafficLightState = (direction, state, options) =>
