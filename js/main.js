@@ -92,11 +92,12 @@ startAnimationLoop(renderer, scene, camera, controls, [
   (deltaTime, elapsedTime) => vehicleSystem.update(deltaTime, elapsedTime),
   (deltaTime) => pedestrianSystem.update(deltaTime),
   (deltaTime) =>
-    dayNightModule.updateDayNight?.(deltaTime, [
-      ...vehicleSystem.vehicles,
-      ...pedestrianSystem.pedestrians,
-    ]),
+    dayNightModule.updateDayNight?.(
+      vehicleSystem.vehicles,
+      pedestrianSystem.pedestrians,
+      deltaTime
+    ),
   (deltaTime) => selectionController?.update?.(deltaTime),
-  (deltaTime) => droneController?.update?.(deltaTime),
+  (_deltaTime, elapsedTime) => droneController?.update?.(elapsedTime),
   (_deltaTime, elapsedTime) => hud?.update?.(elapsedTime),
 ]);

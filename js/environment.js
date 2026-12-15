@@ -1,11 +1,280 @@
 import * as THREE from 'three';
 
+const TREE_GREENS = [0x2d6a4f, 0x386641, 0x40916c, 0x4f772d];
+const PARKED_CAR_COLORS = [0x3b82f6, 0xeab308, 0x10b981, 0x8b5cf6];
+
 /**
- * Builds the city environment: grass ground, cross-intersection roads,
- * sidewalks, road markings, and 4 corner streetlamps.
+ * Builds a low-poly tree (either layered pine cones or rounded leafy spheres).
+ *
+ * @param {number} scale
+ * @param {boolean} isPine
+ * @param {number} foliageColor
+ * @param {object} shared
+ * @returns {THREE.Group}
+ */
+function createLowPolyTree(scale, isPine, foliageColor, shared) {
+  const tree = new THREE.Group();
+
+  const trunk = new THREE.Mesh(shared.trunkGeo, shared.trunkMat);
+  trunk.position.y = 0.7;
+  trunk.castShadow = true;
+  trunk.receiveShadow = true;
+  tree.add(trunk);
+
+  const foliageMat = new THREE.MeshStandardMaterial({
+    color: foliageColor,
+    roughness: 0.88,
+  });
+
+  if (isPine) {
+    const lowerCone = new THREE.Mesh(shared.pineLowerGeo, foliageMat);
+    lowerCone.position.y = 2.2;
+    lowerCone.castShadow = true;
+    lowerCone.receiveShadow = true;
+
+    const upperCone = new THREE.Mesh(shared.pineUpperGeo, foliageMat);
+    upperCone.position.y = 3.3;
+    upperCone.castShadow = true;
+    upperCone.receiveShadow = true;
+
+    tree.add(lowerCone, upperCone);
+  } else {
+    const mainCrown = new THREE.Mesh(shared.leafMainGeo, foliageMat);
+    mainCrown.position.y = 2.25;
+    mainCrown.castShadow = true;
+    mainCrown.receiveShadow = true;
+
+    const topCrown = new THREE.Mesh(shared.leafTopGeo, foliageMat);
+    topCrown.position.set(0.25, 2.95, 0.15);
+    topCrown.castShadow = true;
+    topCrown.receiveShadow = true;
+
+    tree.add(mainCrown, topCrown);
+  }
+
+  tree.scale.setScalar(scale);
+  return tree;
+}
+
+/**
+ * Places perimeter trees along the outer city borders (x = +/-38.5, z = +/-38.5)
+ * while leaving clear gaps at the 4 road exits.
  *
  * @param {THREE.Scene} scene
- * @returns {Array<{ bulb: THREE.Mesh, position: THREE.Vector3 }>} Array of streetlamp bulb info for dayNight.js
+ */
+function createPerimeterTrees(scene) {
+  const treesGroup = new THREE.Group();
+  treesGroup.name = 'perimeter-trees';
+
+  const shared = {
+    trunkGeo: new THREE.CylinderGeometry(0.16, 0.24, 1.4, 7),
+    trunkMat: new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 }),
+    pineLowerGeo: new THREE.ConeGeometry(1.15, 2.4, 7),
+    pineUpperGeo: new THREE.ConeGeometry(0.85, 1.9, 7),
+    leafMainGeo: new THREE.SphereGeometry(1.1, 8, 7),
+    leafTopGeo: new THREE.SphereGeometry(0.75, 7, 6),
+  };
+
+  const border = 38.5;
+  const roadGapHalf = 7.5;
+  const placements = [];
+
+  for (let coord = -38.5; coord <= 38.5; coord += 5.5) {
+    if (Math.abs(coord) >= roadGapHalf) {
+      placements.push([-border, coord], [border, coord]);
+    }
+  }
+  for (let coord = -33; coord <= 33; coord += 5.5) {
+    if (Math.abs(coord) >= roadGapHalf) {
+      placements.push([coord, -border], [coord, border]);
+    }
+  }
+
+  placements.forEach(([x, z], index) => {
+    const scale = 0.85 + ((index * 37) % 10) * 0.04;
+    const isPine = index % 2 === 0;
+    const color = TREE_GREENS[index % TREE_GREENS.length];
+    const tree = createLowPolyTree(scale, isPine, color, shared);
+    tree.position.set(x, 0, z);
+    tree.rotation.y = (index * 1.1) % (Math.PI * 2);
+    treesGroup.add(tree);
+  });
+
+  scene.add(treesGroup);
+}
+
+/**
+ * Builds a parked low-poly car mesh group facing local +Z.
+ *
+ * @param {number} colorHex
+ * @param {object} sharedMaterials
+ * @returns {THREE.Group}
+ */
+function createParkedCar(colorHex, sharedMaterials) {
+  const car = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: colorHex,
+    roughness: 0.35,
+    metalness: 0.2,
+  });
+
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.44, 2.35), bodyMat);
+  chassis.position.y = 0.42;
+  chassis.castShadow = true;
+  chassis.receiveShadow = true;
+  car.add(chassis);
+
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.38, 1.28), bodyMat);
+  cabin.position.set(0, 0.82, -0.1);
+  cabin.castShadow = true;
+  cabin.receiveShadow = true;
+  car.add(cabin);
+
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.26, 1.14), sharedMaterials.glass);
+  glass.position.set(0, 0.81, -0.1);
+  car.add(glass);
+
+  const wheelGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.16, 12);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const wheelCoords = [
+    [-0.63, 0.22, 0.72],
+    [0.63, 0.22, 0.72],
+    [-0.63, 0.22, -0.72],
+    [0.63, 0.22, -0.72],
+  ];
+  for (const [wx, wy, wz] of wheelCoords) {
+    const wheel = new THREE.Mesh(wheelGeo, sharedMaterials.tire);
+    wheel.position.set(wx, wy, wz);
+    wheel.castShadow = true;
+    car.add(wheel);
+  }
+
+  return car;
+}
+
+/**
+ * Builds a 6-slot Smart Parking Lot at (10.5, 0, -12.5) clear of roads,
+ * sidewalks, and nearby buildings, with 4 parked cars, 2 empty slots,
+ * and overhead occupancy sensor spheres (green = free, red = occupied).
+ *
+ * @param {THREE.Scene} scene
+ * @returns {{ group: THREE.Group, totalSlots: number, occupiedCount: number, freeCount: number, slots: Array }}
+ */
+function createSmartParkingLot(scene) {
+  const parkingGroup = new THREE.Group();
+  parkingGroup.name = 'smart-parking-lot';
+  parkingGroup.position.set(10.5, 0, -12.5);
+
+  const padWidth = 7.6;
+  const padDepth = 9.0;
+  const padHeight = 0.06;
+
+  // Paved asphalt lot pad
+  const pad = new THREE.Mesh(
+    new THREE.BoxGeometry(padWidth, padHeight, padDepth),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 })
+  );
+  pad.position.y = padHeight / 2;
+  pad.receiveShadow = true;
+  parkingGroup.add(pad);
+
+  // Painted stall divider lines
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+  const dividerGeo = new THREE.BoxGeometry(2.7, 0.01, 0.08);
+  const dividerZs = [-4.1, -1.4, 1.4, 4.1];
+  for (const xSide of [-2.1, 2.1]) {
+    for (const zLine of dividerZs) {
+      const line = new THREE.Mesh(dividerGeo, lineMat);
+      line.position.set(xSide, padHeight + 0.005, zLine);
+      line.receiveShadow = true;
+      parkingGroup.add(line);
+    }
+  }
+
+  const sharedMaterials = {
+    pole: new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.4 }),
+    tire: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.3 }),
+  };
+
+  const poleGeo = new THREE.CylinderGeometry(0.05, 0.06, 2.5, 8);
+  const armGeo = new THREE.BoxGeometry(1.55, 0.06, 0.06);
+  const sensorGeo = new THREE.SphereGeometry(0.18, 12, 12);
+
+  // 6 slots (2 columns x 3 rows): 4 occupied, 2 free
+  const slotConfigs = [
+    { id: 'P1', x: -2.1, z: -2.75, facing: Math.PI / 2, occupied: true },
+    { id: 'P2', x: -2.1, z: 0.0, facing: Math.PI / 2, occupied: false },
+    { id: 'P3', x: -2.1, z: 2.75, facing: Math.PI / 2, occupied: true },
+    { id: 'P4', x: 2.1, z: -2.75, facing: -Math.PI / 2, occupied: true },
+    { id: 'P5', x: 2.1, z: 0.0, facing: -Math.PI / 2, occupied: true },
+    { id: 'P6', x: 2.1, z: 2.75, facing: -Math.PI / 2, occupied: false },
+  ];
+
+  const slots = [];
+  let carIndex = 0;
+
+  for (const cfg of slotConfigs) {
+    // Overhead sensor post mounted at outer edge of the slot
+    const postX = cfg.x < 0 ? -3.45 : 3.45;
+    const armOffsetX = cfg.x < 0 ? 0.72 : -0.72;
+
+    const post = new THREE.Mesh(poleGeo, sharedMaterials.pole);
+    post.position.set(postX, padHeight + 1.25, cfg.z);
+    post.castShadow = true;
+    parkingGroup.add(post);
+
+    const arm = new THREE.Mesh(armGeo, sharedMaterials.pole);
+    arm.position.set(postX + armOffsetX, padHeight + 2.48, cfg.z);
+    arm.castShadow = true;
+    parkingGroup.add(arm);
+
+    const sensorMat = new THREE.MeshBasicMaterial({
+      color: cfg.occupied ? 0xef4444 : 0x22c55e,
+    });
+    const indicator = new THREE.Mesh(sensorGeo, sensorMat);
+    indicator.position.set(cfg.x, padHeight + 2.38, cfg.z);
+    indicator.name = `parking-sensor-${cfg.id}`;
+    parkingGroup.add(indicator);
+
+    if (cfg.occupied) {
+      const car = createParkedCar(
+        PARKED_CAR_COLORS[carIndex % PARKED_CAR_COLORS.length],
+        sharedMaterials
+      );
+      car.position.set(cfg.x, padHeight, cfg.z);
+      car.rotation.y = cfg.facing;
+      car.name = `parked-car-${cfg.id}`;
+      parkingGroup.add(car);
+      carIndex += 1;
+    }
+
+    slots.push({
+      id: cfg.id,
+      occupied: cfg.occupied,
+      indicator,
+    });
+  }
+
+  scene.add(parkingGroup);
+
+  const occupiedCount = slots.filter((s) => s.occupied).length;
+  return {
+    group: parkingGroup,
+    totalSlots: slots.length,
+    occupiedCount,
+    freeCount: slots.length - occupiedCount,
+    slots,
+  };
+}
+
+/**
+ * Builds the city environment: extended outer terrain, grass ground,
+ * cross-intersection roads, sidewalks, 4 corner streetlamps,
+ * perimeter trees, and the 6-slot Smart Parking Lot.
+ *
+ * @param {THREE.Scene} scene
+ * @returns {{ streetLamps: Array<{ bulb: THREE.Mesh, position: THREE.Vector3 }>, parkingLot: object }}
  */
 export function createEnvironment(scene) {
   const textureLoader = new THREE.TextureLoader();
@@ -27,7 +296,17 @@ export function createEnvironment(scene) {
   intersectionAsphalt.repeat.set(2, 2);
   intersectionAsphalt.needsUpdate = true;
 
-  // 2. Base Grass Ground
+  // 2. Extended Outer Horizon Terrain (surrounds the 80x80 city tile)
+  const outerGround = new THREE.Mesh(
+    new THREE.PlaneGeometry(400, 400),
+    new THREE.MeshStandardMaterial({ color: 0x3f6a34, roughness: 0.95 })
+  );
+  outerGround.rotation.x = -Math.PI / 2;
+  outerGround.position.y = -0.05;
+  outerGround.receiveShadow = true;
+  scene.add(outerGround);
+
+  // 3. Base Grass Ground
   const groundGeometry = new THREE.PlaneGeometry(80, 80);
   const groundMaterial = new THREE.MeshStandardMaterial({
     map: grassTexture,
@@ -38,7 +317,7 @@ export function createEnvironment(scene) {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // 3. Cross-Intersection Roads (non-overlapping segments to avoid z-fighting)
+  // 4. Cross-Intersection Roads (non-overlapping segments to avoid z-fighting)
   const roadWidth = 8;
   const armLength = 36; // Extends from +/-4 to +/-40
   const roadY = 0.02;
@@ -109,7 +388,7 @@ export function createEnvironment(scene) {
     }
   }
 
-  // 4. Sidewalks bordering the cross intersection
+  // 5. Sidewalks bordering the cross intersection
   const sidewalkMat = new THREE.MeshStandardMaterial({
     color: 0xb0b7c0,
     roughness: 0.85,
@@ -138,7 +417,7 @@ export function createEnvironment(scene) {
     }
   }
 
-  // 5. Four Corner Streetlamps
+  // 6. Four Corner Streetlamps
   const streetLamps = [];
   const poleHeight = 4.5;
   const poleGeo = new THREE.CylinderGeometry(0.12, 0.16, poleHeight, 12);
@@ -157,14 +436,12 @@ export function createEnvironment(scene) {
   ];
 
   for (const [x, z] of cornerPositions) {
-    // Lamp pole
     const pole = new THREE.Mesh(poleGeo, poleMat);
     pole.position.set(x, sidewalkHeight + poleHeight / 2, z);
     pole.castShadow = true;
     pole.receiveShadow = true;
     scene.add(pole);
 
-    // Lamp bulb (separate material per bulb or shared material so dayNight.js can toggle glow)
     const bulbMat = new THREE.MeshStandardMaterial({
       color: 0xd1d5db,
       emissive: 0x000000,
@@ -182,5 +459,9 @@ export function createEnvironment(scene) {
     });
   }
 
-  return streetLamps;
+  // 7. Perimeter Trees & Smart Parking Lot
+  createPerimeterTrees(scene);
+  const parkingLot = createSmartParkingLot(scene);
+
+  return { streetLamps, parkingLot };
 }
