@@ -1,4 +1,5 @@
 const DEFAULT_MESSAGE = 'Click a building to inspect its details.';
+let selectedBuildingInfo = null;
 
 /**
  * Fills the "Building Info" card in the HUD with the selected building data.
@@ -6,6 +7,7 @@ const DEFAULT_MESSAGE = 'Click a building to inspect its details.';
  * @param {{ name: string, type: string, function: string, energy: string, status: string }} info
  */
 export function showBuildingInfo(info) {
+  selectedBuildingInfo = info;
   const container = document.getElementById('building-info-text');
   if (!container) return;
 
@@ -22,6 +24,7 @@ export function showBuildingInfo(info) {
 
 /** Restores the default message when no building is selected. */
 export function hideBuildingInfo() {
+  selectedBuildingInfo = null;
   const container = document.getElementById('building-info-text');
   if (!container) return;
 
@@ -56,6 +59,7 @@ export function setupHUD(deps = {}) {
   const gridStatusEl = document.getElementById('grid-status');
 
   let lastTelemetryUpdate = -1;
+  let lastGridNightState = null;
 
   function renderTrafficStatus() {
     const isAuto = trafficController?.autoMode ?? true;
@@ -96,6 +100,13 @@ export function setupHUD(deps = {}) {
       gridStatusEl.textContent = stats.status;
       gridStatusEl.classList.toggle('grid-status-optimal', stats.status === 'Optimal');
       gridStatusEl.classList.toggle('grid-status-high', stats.status !== 'Optimal');
+    }
+
+    if (lastGridNightState !== stats.isNight) {
+      lastGridNightState = stats.isNight;
+      if (selectedBuildingInfo) {
+        showBuildingInfo(selectedBuildingInfo);
+      }
     }
   }
 

@@ -116,12 +116,38 @@ function addFacadeBox(group, width, height, depth, style, x, y, z, tint) {
   return addMesh(group, new THREE.BoxGeometry(width, height, depth), materials, x, y, z);
 }
 
+/** Formats a building's live energy label for Day vs Night mode. */
+function formatBuildingEnergy(info, isNight) {
+  const activeKw = isNight ? info.nightEnergyKw : info.dayEnergyKw;
+  const altKw = isNight ? info.dayEnergyKw : info.nightEnergyKw;
+  const activeLabel = isNight ? 'Night' : 'Day';
+  const altLabel = isNight ? 'Day' : 'Night';
+  if (info.isGenerator) {
+    return `+${activeKw} kW (${activeLabel} · ${altLabel}: +${altKw} kW)`;
+  }
+  return `${activeKw} kW (${activeLabel} · ${altLabel}: ${altKw} kW)`;
+}
+
+/** Syncs every building's displayed energy string with the current Day/Night state. */
+function syncBuildingEnergyProfiles() {
+  for (const group of buildings) {
+    const data = group.userData;
+    if (typeof data.dayEnergyKw === 'number' && typeof data.nightEnergyKw === 'number') {
+      data.energy = formatBuildingEnergy(data, isNightMode);
+    }
+  }
+}
+
 /** Creates an empty building group carrying the data shown in the info card. */
 function createBuildingGroup(scene, info, x, z, rotationY = 0) {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
   group.rotation.y = rotationY;
-  group.userData = { isBuilding: true, ...info };
+  const userData = { isBuilding: true, ...info };
+  if (typeof userData.dayEnergyKw === 'number' && typeof userData.nightEnergyKw === 'number') {
+    userData.energy = formatBuildingEnergy(userData, isNightMode);
+  }
+  group.userData = userData;
   scene.add(group);
   buildings.push(group);
   return group;
@@ -133,7 +159,8 @@ function createSkyscraper(scene, x, z, height, name) {
     name,
     type: 'Skyscraper',
     function: 'Offices and commercial space',
-    energy: Math.round(height * 40) + ' kWh',
+    dayEnergyKw: Math.round(height * 16),
+    nightEnergyKw: Math.round(height * 22),
     status: 'Operational',
   }, x, z);
 
@@ -156,7 +183,8 @@ function createHospital(scene, x, z) {
     name: 'City Hospital',
     type: 'Hospital',
     function: 'Emergency and medical care',
-    energy: '850 kWh',
+    dayEnergyKw: 540,
+    nightEnergyKw: 720,
     status: 'Operational',
   }, x, z);
 
@@ -185,7 +213,8 @@ function createPoliceStation(scene, x, z) {
     name: 'Police Station',
     type: 'Police Station',
     function: 'Public safety and emergency response',
-    energy: '420 kWh',
+    dayEnergyKw: 260,
+    nightEnergyKw: 370,
     status: 'Operational',
   }, x, z);
 
@@ -214,7 +243,9 @@ function createPowerPlant(scene, x, z) {
     name: 'Smart Power Plant',
     type: 'Power Plant',
     function: 'Renewable energy generation for the city',
-    energy: '+5200 kWh (produces)',
+    dayEnergyKw: 7200,
+    nightEnergyKw: 6600,
+    isGenerator: true,
     status: 'Operational',
   }, x, z);
 
@@ -271,7 +302,8 @@ function createResidentialBlock(scene, x, z, name, floors) {
     name,
     type: 'Residential Block',
     function: 'Apartments for residents',
-    energy: floors * 60 + ' kWh',
+    dayEnergyKw: floors * 38,
+    nightEnergyKw: floors * 62,
     status: 'Operational',
   }, x, z, Math.PI);
 
@@ -343,7 +375,8 @@ function createSmartSchool(scene, x, z) {
     name: 'Smart School',
     type: 'Education Facility',
     function: 'Primary & STEM smart education campus',
-    energy: '310 kWh',
+    dayEnergyKw: 210,
+    nightEnergyKw: 280,
     status: 'Operational',
   }, x, z, Math.PI);
 
@@ -413,7 +446,8 @@ function createFireStation(scene, x, z) {
     name: 'Fire & Rescue Station',
     type: 'Emergency Services',
     function: 'Rapid fire suppression & rescue dispatch',
-    energy: '380 kWh',
+    dayEnergyKw: 240,
+    nightEnergyKw: 350,
     status: 'On Standby',
   }, x, z);
 
@@ -474,7 +508,8 @@ function createSmartMall(scene, x, z) {
     name: 'Smart Shopping Mall',
     type: 'Commercial Complex',
     function: 'Retail, dining, and smart climate hub',
-    energy: '960 kWh',
+    dayEnergyKw: 560,
+    nightEnergyKw: 840,
     status: 'Operational',
   }, x, z);
 
@@ -527,7 +562,8 @@ function createDataCenter(scene, x, z) {
     name: 'City Data & Telecom Center',
     type: 'Telecom & Data Hub',
     function: 'Cloud compute, 5G routing & city telemetry',
-    energy: '1150 kWh',
+    dayEnergyKw: 680,
+    nightEnergyKw: 810,
     status: 'Operational',
   }, x, z);
 
@@ -601,7 +637,8 @@ function createEVChargingStation(scene, x, z, name, rotationY = 0) {
     name,
     type: 'EV Charging Hub',
     function: 'Fast-charging smart electric vehicle station',
-    energy: '185 kWh',
+    dayEnergyKw: 140,
+    nightEnergyKw: 240,
     status: 'Charging Active',
   }, x, z, rotationY);
 
@@ -761,7 +798,9 @@ function createSolarMicrogrid(scene, x, z) {
     name: 'Solar Microgrid Park',
     type: 'Clean Energy Array',
     function: 'Distributed solar capture & grid battery storage',
-    energy: '+1400 kWh (produces)',
+    dayEnergyKw: 1800,
+    nightEnergyKw: 650,
+    isGenerator: true,
     status: 'Operational',
   }, x, z);
 
@@ -798,7 +837,8 @@ function createLogisticsHub(scene, x, z) {
     name: 'Automated Logistics Hub',
     type: 'Smart Logistics',
     function: 'EV fleet dispatch & automated supply depot',
-    energy: '540 kWh',
+    dayEnergyKw: 320,
+    nightEnergyKw: 430,
     status: 'Operational',
   }, x, z);
 
@@ -817,7 +857,8 @@ function createSmartStadium(scene, x, z) {
     name: 'City Smart Stadium',
     type: 'Sports & Events Arena',
     function: 'Community stadium with smart LED floodlights',
-    energy: '780 kWh',
+    dayEnergyKw: 340,
+    nightEnergyKw: 860,
     status: 'Operational',
   }, x, z);
 
@@ -859,7 +900,8 @@ function createBotanicalDome(scene, x, z) {
     name: 'Botanical Conservatory',
     type: 'Eco & Green Space',
     function: 'Climate-controlled urban greenhouse & park',
-    energy: '260 kWh',
+    dayEnergyKw: 160,
+    nightEnergyKw: 270,
     status: 'Operational',
   }, x, z);
 
@@ -931,6 +973,7 @@ export function createBuildings(scene) {
 
   // Orthogonal Smart Grid power conduits connecting Power Plant to city blocks
   createSmartGridConduits(scene);
+  updateGridTelemetry(0);
 
   return buildings;
 }
@@ -945,23 +988,32 @@ export function setBuildingsNightMode(isNight) {
   nightMaterials.forEach((material) => {
     material.emissiveIntensity = isNightMode ? 1.0 : 0;
   });
+  syncBuildingEnergyProfiles();
   updateGridTelemetry(0);
 }
 
-/** Updates live Smart Grid telemetry values based on Day/Night mode and time. */
+/** Updates live Smart Grid telemetry by summing every building's Day/Night kW profile. */
 function updateGridTelemetry(elapsedSeconds) {
-  const wave = Math.sin(elapsedSeconds * 0.9);
-  if (isNightMode) {
-    // Wind only at night + high lighting/EV demand -> High Load
-    currentGenerationKw = Math.round(3650 + wave * 65);
-    currentConsumptionKw = Math.round(4240 + Math.cos(elapsedSeconds * 0.7) * 80);
-    currentGridStatus = 'High Load';
-  } else {
-    // Solar + wind active during day -> Optimal
-    currentGenerationKw = Math.round(5200 + wave * 75);
-    currentConsumptionKw = Math.round(3560 + Math.cos(elapsedSeconds * 0.7) * 65);
-    currentGridStatus = 'Optimal';
+  let genBase = 0;
+  let consBase = 0;
+
+  for (const group of buildings) {
+    const data = group.userData;
+    const kw = isNightMode ? data.nightEnergyKw : data.dayEnergyKw;
+    if (typeof kw !== 'number') continue;
+    if (data.isGenerator) {
+      genBase += kw;
+    } else {
+      consBase += kw;
+    }
   }
+
+  const wave = Math.sin(elapsedSeconds * 0.9);
+  const demandWave = Math.cos(elapsedSeconds * 0.7);
+
+  currentGenerationKw = Math.round((genBase || 5200) + wave * 75);
+  currentConsumptionKw = Math.round((consBase || 3560) + demandWave * 70);
+  currentGridStatus = currentConsumptionKw / Math.max(1, currentGenerationKw) >= 0.88 ? 'High Load' : 'Optimal';
 }
 
 /**
