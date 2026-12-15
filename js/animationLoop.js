@@ -29,12 +29,12 @@ export function startAnimationLoop(renderer, scene, camera, controls, updateCall
     const deltaTime = Math.min(clock.getDelta(), 0.1);
     const elapsedTime = clock.elapsedTime;
 
-    if (controls && typeof controls.update === 'function') {
-      controls.update();
-    }
-
     for (const callback of callbacks) {
       callback(deltaTime, elapsedTime);
+    }
+
+    if (controls && controls.enabled !== false && typeof controls.update === 'function') {
+      controls.update();
     }
 
     renderer.render(scene, camera);

@@ -126,53 +126,194 @@ function createTrafficLightAssembly(config, sharedGeometries, sharedMaterials) {
 }
 
 /**
- * Adds subtle white stop lines on the 4 approaching lanes right before the [-4, 4] intersection.
+ * Adds white stop lines on the 4 approaching lanes right before the crosswalks
+ * and white zebra crosswalk stripes around +/-4.15 at all 4 approaches.
  *
  * @param {THREE.Scene} scene
  */
-function createStopLines(scene) {
-  const stopLineY = 0.03;
-  const stopLineMat = new THREE.MeshStandardMaterial({
+function createStopLinesAndCrosswalks(scene) {
+  const markingY = 0.03;
+  const whiteMat = new THREE.MeshStandardMaterial({
     color: 0xf8fafc,
     roughness: 0.6,
   });
 
+  // Stop lines at +/-5.0 (right behind the crosswalks)
   const nsStopGeo = new THREE.PlaneGeometry(3.4, 0.28);
   const ewStopGeo = new THREE.PlaneGeometry(0.28, 3.4);
 
-  const placements = [
-    { geo: nsStopGeo, x: -2, z: -4.5 }, // Southbound (+Z) stop line
-    { geo: nsStopGeo, x: 2, z: 4.5 },   // Northbound (-Z) stop line
-    { geo: ewStopGeo, x: -4.5, z: 2 },  // Eastbound (+X) stop line
-    { geo: ewStopGeo, x: 4.5, z: -2 },  // Westbound (-X) stop line
+  const stopPlacements = [
+    { geo: nsStopGeo, x: -2, z: -5.0 }, // Southbound (+Z) stop line
+    { geo: nsStopGeo, x: 2, z: 5.0 },   // Northbound (-Z) stop line
+    { geo: ewStopGeo, x: -5.0, z: 2 },  // Eastbound (+X) stop line
+    { geo: ewStopGeo, x: 5.0, z: -2 },  // Westbound (-X) stop line
   ];
 
-  for (const { geo, x, z } of placements) {
-    const line = new THREE.Mesh(geo, stopLineMat);
+  for (const { geo, x, z } of stopPlacements) {
+    const line = new THREE.Mesh(geo, whiteMat);
     line.rotation.x = -Math.PI / 2;
-    line.position.set(x, stopLineY, z);
+    line.position.set(x, markingY, z);
     line.receiveShadow = true;
     scene.add(line);
+  }
+
+  // White zebra crosswalk stripes at all 4 approaches around +/-4.15
+  const nsStripeGeo = new THREE.PlaneGeometry(0.45, 0.95);
+  const ewStripeGeo = new THREE.PlaneGeometry(0.95, 0.45);
+  const stripeOffsets = [-3.15, -2.25, -1.35, -0.45, 0.45, 1.35, 2.25, 3.15];
+
+  for (const offset of stripeOffsets) {
+    for (const dir of [-1, 1]) {
+      // North & South crosswalks (z = +/-4.15)
+      const stripeNS = new THREE.Mesh(nsStripeGeo, whiteMat);
+      stripeNS.rotation.x = -Math.PI / 2;
+      stripeNS.position.set(offset, markingY, dir * 4.15);
+      stripeNS.receiveShadow = true;
+      scene.add(stripeNS);
+
+      // East & West crosswalks (x = +/-4.15)
+      const stripeEW = new THREE.Mesh(ewStripeGeo, whiteMat);
+      stripeEW.rotation.x = -Math.PI / 2;
+      stripeEW.position.set(dir * 4.15, markingY, offset);
+      stripeEW.receiveShadow = true;
+      scene.add(stripeEW);
+    }
   }
 }
 
 /**
- * Manages traffic signal phases, automatic timer cycling, manual overrides, and bulb visuals.
+ * Draws or updates a dynamic LED road status sign onto an HTMLCanvasElement.
+ */
+function drawDigitalSignCanvas(ctx, axis, status) {
+  const w = ctx.canvas.width;
+  const h = ctx.canvas.height;
+
+  ctx.fillStyle = '#090f1d';
+  ctx.fillRect(0, 0, w, h);
+
+  const isHeavy = status === 'HEAVY';
+  const accentColor = isHeavy ? '#f59e0b' : '#22c55e';
+  const mainText = isHeavy ? 'HEAVY TRAFFIC' : 'ROAD CLEAR';
+
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(6, 6, w - 12, h - 12);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`${axis} CORRIDOR • LIVE STATUS`, w / 2, 34);
+
+  ctx.fillStyle = accentColor;
+  ctx.font = 'bold 46px "Segoe UI", Arial, sans-serif';
+  ctx.fillText(mainText, w / 2, 92);
+}
+
+/**
+ * Builds an overhead gantry spanning a main road with double-sided dynamic canvas-textured LED signs.
+ */
+function createOverheadGantrySign(scene, { x, z, rotationY, axis }) {
+  const group = new THREE.Group();
+  group.name = `digital-gantry-${axis.toLowerCase()}`;
+  group.position.set(x, 0, z);
+  group.rotation.y = rotationY;
+
+  const metalMat = new THREE.MeshStandardMaterial({
+    color: 0x334155,
+    metalness: 0.6,
+    roughness: 0.4,
+  });
+
+  // Two support columns planted on opposite sidewalks (x = +/-4.7)
+  const postGeo = new THREE.CylinderGeometry(0.12, 0.15, 5.2, 10);
+  for (const px of [-4.7, 4.7]) {
+    const post = new THREE.Mesh(postGeo, metalMat);
+    post.position.set(px, 2.6, 0);
+    post.castShadow = true;
+    group.add(post);
+  }
+
+  // Horizontal span beam
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.24, 0.24), metalMat);
+  beam.position.set(0, 5.05, 0);
+  beam.castShadow = true;
+  group.add(beam);
+
+  // Sign housing
+  const casing = new THREE.Mesh(
+    new THREE.BoxGeometry(4.8, 1.28, 0.28),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 })
+  );
+  casing.position.set(0, 4.95, 0);
+  casing.castShadow = true;
+  group.add(casing);
+
+  // Dynamic CanvasTexture
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  drawDigitalSignCanvas(ctx, axis, 'CLEAR');
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const screenMat = new THREE.MeshBasicMaterial({ map: texture });
+  const screenGeo = new THREE.PlaneGeometry(4.56, 1.12);
+
+  // Front and back screens so both directions of travel can read the sign
+  const frontScreen = new THREE.Mesh(screenGeo, screenMat);
+  frontScreen.position.set(0, 4.95, 0.15);
+  group.add(frontScreen);
+
+  const backScreen = new THREE.Mesh(screenGeo, screenMat);
+  backScreen.rotation.y = Math.PI;
+  backScreen.position.set(0, 4.95, -0.15);
+  group.add(backScreen);
+
+  scene.add(group);
+
+  return {
+    axis,
+    ctx,
+    texture,
+    currentStatus: 'CLEAR',
+    setStatus(nextStatus) {
+      if (nextStatus === this.currentStatus) return;
+      this.currentStatus = nextStatus;
+      drawDigitalSignCanvas(this.ctx, this.axis, nextStatus);
+      this.texture.needsUpdate = true;
+    },
+  };
+}
+
+/**
+ * Manages traffic signal phases, adaptive timing, emergency vehicle preemption,
+ * overhead digital signs, manual overrides, and bulb visuals.
  */
 export class TrafficLightController {
   /**
    * @param {Array} assemblies
    * @param {THREE.Group} rootGroup
    * @param {object} [timings]
+   * @param {Array} [digitalSigns]
    */
-  constructor(assemblies, rootGroup, timings = DEFAULT_TIMINGS) {
+  constructor(assemblies, rootGroup, timings = DEFAULT_TIMINGS, digitalSigns = []) {
     this.assemblies = assemblies;
     this.rootGroup = rootGroup;
     this.timings = { ...DEFAULT_TIMINGS, ...timings };
+    this.digitalSigns = digitalSigns;
 
     this.autoMode = true;
     this.phaseIndex = 0;
     this.phaseElapsed = 0;
+
+    this.preemptionActive = false;
+    this.preemptionAxis = null;
+    this._savedAutoModeBeforePreemption = null;
+    this._providers = {
+      getVehicles: null,
+      getPedestrians: null,
+    };
 
     /** @type {{ center: { NS: LightState, EW: LightState } }} */
     this.states = {
@@ -183,6 +324,30 @@ export class TrafficLightController {
     };
 
     this._applyBulbMaterials();
+  }
+
+  /**
+   * Registers vehicle and pedestrian list providers for adaptive control,
+   * emergency preemption, and digital signage updates.
+   *
+   * @param {{ getVehicles?: () => Array, getPedestrians?: () => Array }} providers
+   */
+  setTrafficProviders(providers = {}) {
+    if (typeof providers.getVehicles === 'function') {
+      this._providers.getVehicles = providers.getVehicles;
+    }
+    if (typeof providers.getPedestrians === 'function') {
+      this._providers.getPedestrians = providers.getPedestrians;
+    }
+  }
+
+  /**
+   * Returns whether emergency vehicle signal preemption is currently active.
+   *
+   * @returns {boolean}
+   */
+  isEmergencyPreemptionActive() {
+    return this.preemptionActive;
   }
 
   /**
@@ -200,18 +365,134 @@ export class TrafficLightController {
   }
 
   /**
-   * Advances automatic timer cycle if autoMode is enabled.
+   * Computes queued vehicles, approaching counts, average speed, and waiting pedestrians per axis.
+   */
+  _collectTrafficMetrics() {
+    const vehicles = this._providers.getVehicles ? this._providers.getVehicles() : [];
+    const pedestrians = this._providers.getPedestrians ? this._providers.getPedestrians() : [];
+
+    const stats = {
+      NS: { queued: 0, approaching: 0, speedSum: 0, count: 0, waitingPeds: 0 },
+      EW: { queued: 0, approaching: 0, speedSum: 0, count: 0, waitingPeds: 0 },
+      emergencyAxis: null,
+    };
+
+    for (const v of vehicles) {
+      const axis = v.lane?.axis;
+      if (!axis || !stats[axis]) continue;
+
+      stats[axis].speedSum += v.speed || 0;
+      stats[axis].count += 1;
+
+      // Approaching queue check before stop line
+      if (v.s >= -36 && v.s <= -4.4) {
+        if (v.speed < 1.2) {
+          stats[axis].queued += 1;
+        }
+      }
+      if (v.s >= -22 && v.s <= 4.4) {
+        stats[axis].approaching += 1;
+      }
+
+      // Emergency preemption check: within 16 units approaching center until cleared (+4.8)
+      if (v.isEmergency && v.s >= -16 && v.s <= 4.8) {
+        stats.emergencyAxis = axis;
+      }
+    }
+
+    for (const ped of pedestrians) {
+      if (ped.waiting && ped.waitingAxis && stats[ped.waitingAxis]) {
+        stats[ped.waitingAxis].waitingPeds += 1;
+      }
+    }
+
+    return stats;
+  }
+
+  /**
+   * Updates overhead smart digital traffic signs ("ROAD CLEAR" vs "HEAVY TRAFFIC").
+   */
+  _updateDigitalSigns(stats) {
+    for (const sign of this.digitalSigns) {
+      const axisStats = stats[sign.axis];
+      if (!axisStats || axisStats.count === 0) {
+        sign.setStatus('CLEAR');
+        continue;
+      }
+      const avgSpeed = axisStats.speedSum / axisStats.count;
+      const isHeavy = axisStats.queued >= 2 || avgSpeed < 4.2;
+      sign.setStatus(isHeavy ? 'HEAVY' : 'CLEAR');
+    }
+  }
+
+  /**
+   * Advances emergency preemption, digital signs, adaptive green shortening,
+   * and automatic timer cycle.
    *
    * @param {number} deltaTime - Seconds since last frame
    */
   update(deltaTime) {
-    if (!this.autoMode || typeof deltaTime !== 'number' || deltaTime <= 0) {
+    if (typeof deltaTime !== 'number' || deltaTime <= 0) {
       return;
     }
 
+    const stats = this._collectTrafficMetrics();
+    this._updateDigitalSigns(stats);
+
+    // 1. Emergency Vehicle Preemption
+    if (stats.emergencyAxis) {
+      if (!this.preemptionActive) {
+        this._savedAutoModeBeforePreemption = this.autoMode;
+      }
+      this.preemptionActive = true;
+      this.preemptionAxis = stats.emergencyAxis;
+      const otherAxis = stats.emergencyAxis === 'NS' ? 'EW' : 'NS';
+
+      if (
+        this.states.center[stats.emergencyAxis] !== 'GREEN' ||
+        this.states.center[otherAxis] !== 'RED'
+      ) {
+        this.states.center[stats.emergencyAxis] = 'GREEN';
+        this.states.center[otherAxis] = 'RED';
+        this._applyBulbMaterials();
+      }
+      return;
+    } else if (this.preemptionActive) {
+      // Emergency vehicle cleared intersection -> resume normal cycle
+      const clearedAxis = this.preemptionAxis;
+      this.preemptionActive = false;
+      this.preemptionAxis = null;
+      if (this._savedAutoModeBeforePreemption !== null) {
+        this.autoMode = this._savedAutoModeBeforePreemption;
+        this._savedAutoModeBeforePreemption = null;
+      }
+      this.phaseIndex = clearedAxis === 'NS' ? 0 : 3;
+      this.phaseElapsed = 0;
+    }
+
+    if (!this.autoMode) {
+      return;
+    }
+
+    // 2. Adaptive Traffic Light Controller:
+    // If active GREEN axis is empty and waiting axis has >= 3 queued vehicles (or waiting demand),
+    // shorten remaining green phase to switch early.
     this.phaseElapsed += deltaTime;
     const currentPhase = PHASE_SEQUENCE[this.phaseIndex];
     const phaseDuration = this.timings[currentPhase.durationKey];
+
+    if (currentPhase.durationKey === 'green' && this.phaseElapsed >= 1.5) {
+      const activeAxis = currentPhase.ns === 'GREEN' ? 'NS' : 'EW';
+      const waitingAxis = activeAxis === 'NS' ? 'EW' : 'NS';
+      const activeEmpty = stats[activeAxis].approaching === 0;
+      const waitingDemand =
+        stats[waitingAxis].queued >= 3 ||
+        (stats[waitingAxis].queued >= 2 && stats[waitingAxis].waitingPeds >= 2);
+
+      if (activeEmpty && waitingDemand && this.phaseElapsed < phaseDuration) {
+        this.phaseElapsed = phaseDuration;
+      }
+    }
 
     if (this.phaseElapsed >= phaseDuration) {
       this.phaseElapsed -= phaseDuration;
@@ -371,9 +652,14 @@ export function createTrafficLights(scene) {
   });
 
   scene.add(rootGroup);
-  createStopLines(scene);
+  createStopLinesAndCrosswalks(scene);
 
-  return new TrafficLightController(assemblies, rootGroup);
+  const digitalSigns = [
+    createOverheadGantrySign(scene, { x: 0, z: -11, rotationY: 0, axis: 'NS' }),
+    createOverheadGantrySign(scene, { x: 11, z: 0, rotationY: Math.PI / 2, axis: 'EW' }),
+  ];
+
+  return new TrafficLightController(assemblies, rootGroup, DEFAULT_TIMINGS, digitalSigns);
 }
 
 /**
