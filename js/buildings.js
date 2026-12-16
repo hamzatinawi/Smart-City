@@ -269,6 +269,102 @@ function createResidentialBlock(scene, x, z, name, floors) {
   return group;
 }
 
+/** Smart Innovation Hub / Data Center: glass tech campus with glowing cyan server strips and satellite dish. */
+function createInnovationHub(scene, x, z) {
+  const group = createBuildingGroup(scene, {
+    name: 'Smart Innovation Hub',
+    type: 'Data & AI Center',
+    function: 'City cloud & IoT telemetry',
+    energy: '1450 kWh',
+    status: 'Operational',
+  }, x, z, Math.PI / 2);
+
+  addFacadeBox(group, 11, 9, 8, 'glass', 0, 4.5, 0, 0x7dd3fc);
+  addMesh(group, new THREE.BoxGeometry(11.6, 0.4, 8.6), roofMaterial, 0, 9.2, 0);
+
+  const cyanGlow = new THREE.MeshStandardMaterial({
+    color: 0x22d3ee,
+    emissive: 0x06b6d4,
+    emissiveIntensity: 0.9,
+    roughness: 0.25,
+  });
+  addMesh(group, new THREE.BoxGeometry(11.2, 0.22, 8.2), cyanGlow, 0, 8.85, 0);
+  addMesh(group, new THREE.CylinderGeometry(0.15, 0.2, 2.2, 8), darkMetalMaterial, 2.5, 10.4, 0);
+  const dish = addMesh(group, new THREE.SphereGeometry(1.1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.45), concreteMaterial, 2.5, 11.4, 0);
+  dish.rotation.x = Math.PI * 0.72;
+  return group;
+}
+
+/** Smart Vertical Farm: tiered glass eco-tower with warm grow-light levels and rooftop micro-turbine. */
+function createVerticalFarm(scene, x, z) {
+  const group = createBuildingGroup(scene, {
+    name: 'Eco Vertical Farm',
+    type: 'Smart Agriculture',
+    function: 'Hydroponic urban food supply',
+    energy: '620 kWh',
+    status: 'Operational',
+  }, x, z, -Math.PI / 2);
+
+  addFacadeBox(group, 9, 5, 9, 'glass', 0, 2.5, 0, 0x86efac);
+  addFacadeBox(group, 7, 5, 7, 'glass', 0, 7.5, 0, 0xbbf7d0);
+  addMesh(group, new THREE.BoxGeometry(9.5, 0.3, 9.5), roofMaterial, 0, 5.1, 0);
+  addMesh(group, new THREE.BoxGeometry(7.5, 0.3, 7.5), roofMaterial, 0, 10.1, 0);
+
+  const growMat = new THREE.MeshStandardMaterial({
+    color: 0xf472b6,
+    emissive: 0xec4899,
+    emissiveIntensity: 0.65,
+    roughness: 0.4,
+  });
+  addMesh(group, new THREE.BoxGeometry(7.2, 0.18, 7.2), growMat, 0, 5.3, 0);
+  return group;
+}
+
+/** Smart Mobility Hub: modern EV transit & charging terminal with solar roof canopy. */
+function createMobilityHub(scene, x, z) {
+  const group = createBuildingGroup(scene, {
+    name: 'Smart Mobility Hub',
+    type: 'EV Transit Center',
+    function: 'Autonomous shuttle & EV hub',
+    energy: '780 kWh',
+    status: 'Operational',
+  }, x, z, -Math.PI / 2);
+
+  addFacadeBox(group, 10, 6, 7, 'concrete', 0, 3, 0, 0xdbeafe);
+  const canopyMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.3, metalness: 0.4 });
+  addMesh(group, new THREE.BoxGeometry(12, 0.35, 9), canopyMat, 0, 6.2, 0);
+  const greenLed = new THREE.MeshStandardMaterial({
+    color: 0x22c55e,
+    emissive: 0x16a34a,
+    emissiveIntensity: 0.9,
+  });
+  addMesh(group, new THREE.BoxGeometry(11.6, 0.14, 8.6), greenLed, 0, 5.98, 0);
+  return group;
+}
+
+/** Smart Science & Culture Dome: futuristic geodesic-style glass dome on stone podium. */
+function createScienceDome(scene, x, z) {
+  const group = createBuildingGroup(scene, {
+    name: 'Smart Science Dome',
+    type: 'Civic & Research',
+    function: 'Public exhibitions & STEM center',
+    energy: '510 kWh',
+    status: 'Operational',
+  }, x, z, Math.PI / 2);
+
+  addFacadeBox(group, 11, 2.2, 11, 'concrete', 0, 1.1, 0, 0xe2e8f0);
+  const domeMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.35,
+    roughness: 0.2,
+    metalness: 0.3,
+    flatShading: true,
+  });
+  addMesh(group, new THREE.IcosahedronGeometry(4.6, 1), domeMat, 0, 2.2, 0);
+  return group;
+}
+
 /**
  * Builds every smart building and places it in its own city block,
  * keeping clear of the roads and sidewalks created in environment.js.
@@ -294,6 +390,12 @@ export function createBuildings(scene) {
   createResidentialBlock(scene, -27, 15, 'Residential Block B', 5);
   createResidentialBlock(scene, -14, 29, 'Residential Block C', 7);
   createResidentialBlock(scene, -28, 30, 'Residential Block D', 4);
+
+  // Outer Smart Districts (expanding the city skyline)
+  createInnovationHub(scene, -47, -18);
+  createMobilityHub(scene, 47, -18);
+  createVerticalFarm(scene, 47, 18);
+  createScienceDome(scene, -47, 18);
 
   return buildings;
 }

@@ -11,15 +11,19 @@ let isDay = true;
 let sceneRef = null;
 let ambientLight = null;
 let directionalLight = null;
+let skyDomeMat = null;
+let sunGroup = null;
+let moonGroup = null;
+let starsPoints = null;
+let twinklePhase = 0;
 let onModeChangeCallback = null;
 const lampLights = [];
+const lampGroundPools = [];
+const lampCones = [];
 let lampMeshes = [];
 
 /**
  * Extracts world position from a vehicle or pedestrian entry.
- *
- * @param {object} actor
- * @returns {THREE.Vector3 | null}
  */
 function getActorPosition(actor) {
   if (!actor) return null;
@@ -29,8 +33,129 @@ function getActorPosition(actor) {
 }
 
 /**
- * Applies the current Day or Night lighting state to the scene,
- * directional/ambient lights, sky/fog colors, streetlamps, and HUD label.
+ * Creates a soft radial-gradient texture for celestial halos and streetlamp ground light pools.
+ */
+function createRadialGlowTexture(innerRgba, outerRgba) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grad.addColorStop(0, innerRgba);
+  grad.addColorStop(0.5, innerRgba.replace(/[\d.]+\)$/, '0.35)'));
+  grad.addColorStop(1, outerRgba);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Creates a vertical gradient atmospheric sky dome, luminous Sun/Moon sprites,
+ * and a procedural starfield dome.
+ */
+function createSkyAndCelestials(scene) {
+  // Gradient sky dome matching fog color cleanly at the horizon
+  skyDomeMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uTopColor: { value: new THREE.Color(0x2b7de9) },
+      uHorizonColor: { value: new THREE.Color(DAY_SKY_COLOR) },
+    },
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uTopColor;
+      uniform vec3 uHorizonColor;
+      varying vec3 vWorldPos;
+      void main() {
+        float h = clamp(normalize(vWorldPos).y, 0.0, 1.0);
+        vec3 col = mix(uHorizonColor, uTopColor, pow(h, 0.65));
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(230, 24, 16), skyDomeMat);
+  scene.add(skyDome);
+
+  // Sun with soft corona glow
+  sunGroup = new THREE.Group();
+  sunGroup.position.set(62, 78, 48);
+  const sunCore = new THREE.Mesh(
+    new THREE.SphereGeometry(3.0, 20, 20),
+    new THREE.MeshBasicMaterial({ color: 0xfffbeb, fog: false })
+  );
+  const sunGlow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: createRadialGlowTexture('rgba(254, 240, 138, 0.9)', 'rgba(254, 240, 138, 0)'),
+      transparent: true,
+      fog: false,
+      depthWrite: false,
+    })
+  );
+  sunGlow.scale.set(22, 22, 1);
+  sunGroup.add(sunCore, sunGlow);
+  scene.add(sunGroup);
+
+  // Moon with soft silver-blue aura
+  moonGroup = new THREE.Group();
+  moonGroup.position.set(-56, 68, -44);
+  moonGroup.visible = false;
+  const moonCore = new THREE.Mesh(
+    new THREE.SphereGeometry(2.3, 20, 20),
+    new THREE.MeshBasicMaterial({ color: 0xf1f5f9, fog: false })
+  );
+  const moonGlow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: createRadialGlowTexture('rgba(191, 219, 254, 0.7)', 'rgba(191, 219, 254, 0)'),
+      transparent: true,
+      fog: false,
+      depthWrite: false,
+    })
+  );
+  moonGlow.scale.set(15, 15, 1);
+  moonGroup.add(moonCore, moonGlow);
+  scene.add(moonGroup);
+
+  // Starfield dome
+  const starCount = 380;
+  const positions = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
+    const theta = ((i * 137.508) % 360) * (Math.PI / 180);
+    const phi = Math.acos(0.16 + ((i * 29) % 84) / 100);
+    const radius = 175 + (i % 18);
+    positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+    positions[i * 3 + 1] = radius * Math.cos(phi);
+    positions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+  }
+
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const starMat = new THREE.PointsMaterial({
+    color: 0xf8fafc,
+    size: 0.95,
+    transparent: true,
+    opacity: 0,
+    fog: false,
+    depthWrite: false,
+  });
+  starsPoints = new THREE.Points(starGeo, starMat);
+  scene.add(starsPoints);
+}
+
+/**
+ * Applies Day or Night lighting state to lights, sky dome, fog, celestials, and streetlamps.
  */
 function applyLightingMode() {
   if (!sceneRef) return;
@@ -42,19 +167,31 @@ function applyLightingMode() {
   if (sceneRef.fog) {
     sceneRef.fog.color.setHex(skyHex);
   }
+  if (skyDomeMat) {
+    skyDomeMat.uniforms.uTopColor.value.setHex(isDay ? 0x2563eb : 0x020617);
+    skyDomeMat.uniforms.uHorizonColor.value.setHex(skyHex);
+  }
+
+  if (sunGroup) sunGroup.visible = isDay;
+  if (moonGroup) moonGroup.visible = !isDay;
+  if (starsPoints) starsPoints.material.opacity = isDay ? 0 : 0.85;
 
   if (isDay) {
-    // Day Mode
     ambientLight.color.setHex(0xffffff);
-    ambientLight.intensity = 0.7;
+    ambientLight.intensity = 0.72;
 
     directionalLight.color.setHex(0xfff5e4);
-    directionalLight.intensity = 1.6;
+    directionalLight.intensity = 1.65;
     directionalLight.position.set(28, 42, 22);
 
-    // Turn off streetlamp PointLights and dim bulb materials
     lampLights.forEach((light) => {
-      light.intensity = 0;
+      if (light) light.intensity = 0;
+    });
+    lampGroundPools.forEach((pool) => {
+      pool.material.opacity = 0;
+    });
+    lampCones.forEach((cone) => {
+      cone.material.opacity = 0;
     });
     lampMeshes.forEach(({ bulb }) => {
       bulb.material.color.setHex(0xd1d5db);
@@ -64,16 +201,21 @@ function applyLightingMode() {
 
     if (statusLabel) statusLabel.textContent = 'Mode: Day';
   } else {
-    // Night Mode (streetlamps start dimmed at 0.4 until motion is detected)
     ambientLight.color.setHex(0x3b4d7a);
-    ambientLight.intensity = 0.25;
+    ambientLight.intensity = 0.28;
 
     directionalLight.color.setHex(0x9bb8ff);
-    directionalLight.intensity = 0.35;
+    directionalLight.intensity = 0.38;
     directionalLight.position.set(-24, 34, -18);
 
     lampLights.forEach((light) => {
-      light.intensity = NIGHT_DIM_INTENSITY;
+      if (light) light.intensity = NIGHT_DIM_INTENSITY;
+    });
+    lampGroundPools.forEach((pool) => {
+      pool.material.opacity = 0.14;
+    });
+    lampCones.forEach((cone) => {
+      cone.material.opacity = 0.03;
     });
     lampMeshes.forEach(({ bulb }) => {
       bulb.material.color.setHex(0xffdd88);
@@ -84,42 +226,25 @@ function applyLightingMode() {
     if (statusLabel) statusLabel.textContent = 'Mode: Night';
   }
 
-  // Light up (or switch off) the building windows to match the mode
   setBuildingsNightMode(!isDay);
   if (typeof onModeChangeCallback === 'function') {
     onModeChangeCallback(!isDay);
   }
 }
 
-/**
- * Returns true when Night Mode is currently active.
- *
- * @returns {boolean}
- */
 export function isNightMode() {
   return !isDay;
 }
 
-/**
- * Toggles between Day Mode and Night Mode.
- * Exported so the UI button or keyboard/other modules can trigger it.
- */
 export function toggleDayNight() {
   isDay = !isDay;
   applyLightingMode();
 }
 
 /**
- * Updates motion-sensing streetlamps every frame.
- * In Night Mode, lamps stay dimmed at 0.4 for energy saving and smoothly boost
- * to 2.5 whenever a vehicle or pedestrian is within 9 units.
- *
- * Supports both `updateDayNight(vehicles, pedestrians, deltaTime)` and
- * `updateDayNight(deltaTime, actors)` signatures.
- *
- * @param {Array | number} vehiclesOrDelta
- * @param {Array} [pedestriansOrActors=[]]
- * @param {number} [deltaTime=1/60]
+ * Updates motion-sensing streetlamps & subtle star twinkle every frame.
+ * In Night Mode, lamps stay dimmed at 0.4 and smoothly boost to 2.5
+ * whenever a vehicle or pedestrian is within 9 units.
  */
 export function updateDayNight(vehiclesOrDelta, pedestriansOrActors = [], deltaTime = 1 / 60) {
   let actors = [];
@@ -134,14 +259,24 @@ export function updateDayNight(vehiclesOrDelta, pedestriansOrActors = [], deltaT
     actors = [...vehicles, ...pedestrians];
   }
 
-  const blend = Math.min(1, Math.max(dt, 1 / 120) * 8);
+  const clampedDt = Math.max(dt, 1 / 120);
+  const blend = Math.min(1, clampedDt * 8);
 
-  for (let i = 0; i < lampLights.length; i++) {
+  if (!isDay && starsPoints) {
+    twinklePhase += clampedDt * 1.6;
+    starsPoints.material.opacity = 0.78 + Math.sin(twinklePhase) * 0.12;
+  }
+
+  for (let i = 0; i < lampMeshes.length; i++) {
     const light = lampLights[i];
     const lamp = lampMeshes[i];
+    const pool = lampGroundPools[i];
+    const cone = lampCones[i];
 
     if (isDay) {
-      light.intensity = 0;
+      if (light) light.intensity = 0;
+      if (pool) pool.material.opacity = 0;
+      if (cone) cone.material.opacity = 0;
       continue;
     }
 
@@ -158,68 +293,111 @@ export function updateDayNight(vehiclesOrDelta, pedestriansOrActors = [], deltaT
       }
     }
 
-    const targetIntensity = motionDetected ? NIGHT_BOOST_INTENSITY : NIGHT_DIM_INTENSITY;
-    light.intensity += (targetIntensity - light.intensity) * blend;
+    if (light) {
+      const targetIntensity = motionDetected ? NIGHT_BOOST_INTENSITY : NIGHT_DIM_INTENSITY;
+      light.intensity += (targetIntensity - light.intensity) * blend;
+    }
 
     if (lamp && lamp.bulb && lamp.bulb.material) {
-      const targetEmissive = motionDetected ? 1.6 : 0.85;
+      const targetEmissive = motionDetected ? 1.65 : 0.85;
       lamp.bulb.material.emissiveIntensity +=
         (targetEmissive - lamp.bulb.material.emissiveIntensity) * blend;
+    }
+
+    if (pool) {
+      const targetPool = motionDetected ? 0.52 : 0.14;
+      pool.material.opacity += (targetPool - pool.material.opacity) * blend;
+    }
+
+    if (cone) {
+      const targetCone = motionDetected ? 0.11 : 0.03;
+      cone.material.opacity += (targetCone - cone.material.opacity) * blend;
     }
   }
 }
 
 /**
- * Sets up AmbientLight, shadow-casting DirectionalLight (Sun/Moon),
- * and PointLights for all streetlamps, then connects the UI toggle button.
- *
- * @param {THREE.Scene} scene
- * @param {Array<{ bulb: THREE.Mesh, position: THREE.Vector3 }>} streetLamps
- * @param {{ onModeChange?: (isNight: boolean) => void }} [options={}]
+ * Sets up AmbientLight, shadow-casting DirectionalLight, atmospheric sky dome,
+ * Sun/Moon/stars, and motion-sensing streetlamp PointLights + volumetric light cones.
  */
 export function setupDayNight(scene, streetLamps, options = {}) {
   sceneRef = scene;
   lampMeshes = Array.isArray(streetLamps) ? streetLamps : [];
   onModeChangeCallback = typeof options.onModeChange === 'function' ? options.onModeChange : null;
 
-  // 1. Ambient Light
-  ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+  ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
   scene.add(ambientLight);
 
-  // 2. Directional Light (Sun / Moon) with Shadow Camera configured for the city
-  directionalLight = new THREE.DirectionalLight(0xfff5e4, 1.6);
+  directionalLight = new THREE.DirectionalLight(0xfff5e4, 1.65);
   directionalLight.position.set(28, 42, 22);
   directionalLight.castShadow = true;
 
   directionalLight.shadow.mapSize.width = 2048;
   directionalLight.shadow.mapSize.height = 2048;
   directionalLight.shadow.camera.near = 0.5;
-  directionalLight.shadow.camera.far = 140;
+  directionalLight.shadow.camera.far = 180;
 
-  const shadowExtent = 42;
+  const shadowExtent = 62;
   directionalLight.shadow.camera.left = -shadowExtent;
   directionalLight.shadow.camera.right = shadowExtent;
   directionalLight.shadow.camera.top = shadowExtent;
   directionalLight.shadow.camera.bottom = -shadowExtent;
   directionalLight.shadow.bias = -0.0005;
-
   scene.add(directionalLight);
 
-  // 3. Streetlamp PointLights
+  createSkyAndCelestials(scene);
+
   lampLights.length = 0;
-  lampMeshes.forEach(({ position }) => {
-    const pointLight = new THREE.PointLight(0xffdd88, 0, 26, 0.8);
-    pointLight.position.copy(position);
-    scene.add(pointLight);
-    lampLights.push(pointLight);
+  lampGroundPools.length = 0;
+  lampCones.length = 0;
+
+  const poolGeo = new THREE.PlaneGeometry(9.5, 9.5);
+  const poolTex = createRadialGlowTexture('rgba(255, 224, 130, 0.85)', 'rgba(255, 224, 130, 0)');
+
+  lampMeshes.forEach(({ position, hasPointLight }) => {
+    if (hasPointLight !== false) {
+      const pointLight = new THREE.PointLight(0xffdd88, 0, 24, 0.85);
+      pointLight.position.copy(position);
+      scene.add(pointLight);
+      lampLights.push(pointLight);
+    } else {
+      lampLights.push(null);
+    }
+
+    const pool = new THREE.Mesh(
+      poolGeo,
+      new THREE.MeshBasicMaterial({
+        map: poolTex,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      })
+    );
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(position.x, 0.04, position.z);
+    scene.add(pool);
+    lampGroundPools.push(pool);
+
+    const coneHeight = Math.max(1, position.y - 0.16);
+    const cone = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 2.8, coneHeight, 16, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xffdd88,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    cone.position.set(position.x, 0.16 + coneHeight / 2, position.z);
+    scene.add(cone);
+    lampCones.push(cone);
   });
 
-  // 4. Connect to the UI "Toggle Day / Night" button
   const toggleBtn = document.getElementById('toggle-day-night');
   if (toggleBtn) {
     toggleBtn.addEventListener('click', toggleDayNight);
   }
 
-  // Apply initial Day state
   applyLightingMode();
 }

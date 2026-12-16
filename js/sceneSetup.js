@@ -6,13 +6,14 @@ const HEAVY_FOG_DENSITY = 0.032;
 const DAY_FOG_COLOR = 0x87ceeb;
 const NIGHT_FOG_COLOR = 0x0b1026;
 
-const DRONE_ORBIT_RADIUS = 34;
+const DRONE_ORBIT_RADIUS = 33;
 const DRONE_BASE_ALTITUDE = 20;
 const DRONE_ANGULAR_SPEED = 0.22;
-const DRONE_CENTER = new THREE.Vector3(0, 0, 0);
+const DRONE_TARGET = new THREE.Vector3(0, 1.5, 0);
 
 let activeFogController = null;
 let activeDroneController = null;
+let keyShortcutsBound = false;
 
 /**
  * Module-level fogController export (delegates to the initialized scene controller).
@@ -35,6 +36,9 @@ export const fogController = {
   },
   onChange(callback) {
     activeFogController?.onChange(callback);
+  },
+  update(deltaTime) {
+    activeFogController?.update(deltaTime);
   },
 };
 
@@ -64,18 +68,18 @@ export const droneController = {
 
 /**
  * Creates the Smart Fog controller bound to a Three.js scene.
+ * Smoothly transitions density between 0.012 (normal horizon blend) and 0.032 (heavy Smart Fog).
  *
  * @param {THREE.Scene} scene
  */
 function createFogController(scene) {
   let isFoggy = false;
+  let targetDensity = NORMAL_FOG_DENSITY;
   let vehicleSystemRef = null;
   const listeners = new Set();
 
   function applyState(overrideVehicleSystem) {
-    if (scene.fog) {
-      scene.fog.density = isFoggy ? HEAVY_FOG_DENSITY : NORMAL_FOG_DENSITY;
-    }
+    targetDensity = isFoggy ? HEAVY_FOG_DENSITY : NORMAL_FOG_DENSITY;
     const targetVehicles = overrideVehicleSystem || vehicleSystemRef;
     targetVehicles?.setHeadlightsEnabled?.(isFoggy);
     for (const cb of listeners) {
@@ -110,6 +114,11 @@ function createFogController(scene) {
       if (typeof callback === 'function') {
         listeners.add(callback);
       }
+    },
+    update(deltaTime = 1 / 60) {
+      if (!scene.fog) return;
+      const blend = Math.min(1, Math.max(deltaTime, 1 / 120) * 5);
+      scene.fog.density += (targetDensity - scene.fog.density) * blend;
     },
   };
 }
@@ -177,15 +186,16 @@ function createDroneController(camera, controls) {
       }
       const t = Math.max(0, elapsedTime - baseElapsed);
       const angle = startAngle + t * DRONE_ANGULAR_SPEED;
+      const radius = DRONE_ORBIT_RADIUS + Math.sin(t * 0.3) * 2.5;
 
       desiredPos.set(
-        Math.cos(angle) * DRONE_ORBIT_RADIUS,
-        DRONE_BASE_ALTITUDE + Math.sin(t * 0.45) * 3.5,
-        Math.sin(angle) * DRONE_ORBIT_RADIUS
+        Math.cos(angle) * radius,
+        DRONE_BASE_ALTITUDE + Math.sin(t * 0.45) * 3.2,
+        Math.sin(angle) * radius
       );
 
-      camera.position.lerp(desiredPos, 0.06);
-      controls.target.lerp(DRONE_CENTER, 0.08);
+      camera.position.lerp(desiredPos, 0.055);
+      controls.target.lerp(DRONE_TARGET, 0.08);
       camera.lookAt(controls.target);
     },
   };
@@ -219,6 +229,8 @@ export function initScene() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
   document.body.appendChild(renderer.domElement);
 
   // 4. Set up OrbitControls (tightened zoom/angle bounds for the extended terrain)
@@ -241,6 +253,23 @@ export function initScene() {
   // 6. Initialize Fog & Drone Patrol Controllers
   activeFogController = createFogController(scene);
   activeDroneController = createDroneController(camera, controls);
+
+  // Keyboard shortcuts: [F] Smart Fog, [P] Drone Patrol
+  if (!keyShortcutsBound) {
+    keyShortcutsBound = true;
+    window.addEventListener('keydown', (event) => {
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key === 'f') {
+        activeFogController?.toggle();
+      } else if (key === 'p') {
+        activeDroneController?.toggle();
+      }
+    });
+  }
 
   return {
     scene,

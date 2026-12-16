@@ -41,6 +41,7 @@ function syncVehicleHeadlights() {
 dayNightModule.setupDayNight?.(scene, streetLamps, {
   onModeChange: (night) => {
     fogController?.setNightMode?.(night);
+    envResult?.setNightMode?.(night);
     syncVehicleHeadlights();
   },
 });
@@ -88,6 +89,7 @@ if (parkingLot) {
 // 7. Main Animation Loop
 startAnimationLoop(renderer, scene, camera, controls, [
   (deltaTime, elapsedTime) => buildingsModule.updateBuildings?.(elapsedTime, deltaTime),
+  (_deltaTime, elapsedTime) => envResult?.update?.(elapsedTime),
   (deltaTime) => trafficController.update(deltaTime),
   (deltaTime, elapsedTime) => vehicleSystem.update(deltaTime, elapsedTime),
   (deltaTime) => pedestrianSystem.update(deltaTime),
@@ -97,6 +99,7 @@ startAnimationLoop(renderer, scene, camera, controls, [
       pedestrianSystem.pedestrians,
       deltaTime
     ),
+  (deltaTime) => fogController?.update?.(deltaTime),
   (deltaTime) => selectionController?.update?.(deltaTime),
   (_deltaTime, elapsedTime) => droneController?.update?.(elapsedTime),
   (_deltaTime, elapsedTime) => hud?.update?.(elapsedTime),

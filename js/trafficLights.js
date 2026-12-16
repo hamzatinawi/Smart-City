@@ -72,56 +72,82 @@ function normalizeState(state) {
  */
 function createTrafficLightAssembly(config, sharedGeometries, sharedMaterials) {
   const sidewalkTopY = 0.16;
-  const poleHeight = 3.2;
-  const housingHeight = 1.35;
-  const housingWidth = 0.48;
-  const housingDepth = 0.42;
+  const poleHeight = 3.35;
+  const housingHeight = 1.36;
+  const housingDepth = 0.38;
 
   const group = new THREE.Group();
   group.name = `traffic-light-${config.approach}`;
   group.position.set(config.x, sidewalkTopY, config.z);
   group.rotation.y = config.rotationY;
 
-  // Pole
+  // Heavy octagonal base pedestal + pole + top cap
+  const base = new THREE.Mesh(sharedGeometries.base, sharedMaterials.metal);
+  base.position.y = 0.18;
+  base.castShadow = true;
+  group.add(base);
+
   const pole = new THREE.Mesh(sharedGeometries.pole, sharedMaterials.metal);
   pole.position.y = poleHeight / 2;
   pole.castShadow = true;
   pole.receiveShadow = true;
   group.add(pole);
 
-  // Signal housing on top of the pole
-  const housingCenterY = poleHeight + housingHeight / 2 - 0.1;
+  // Signal housing + high-visibility yellow reflective backplate border
+  const housingCenterY = poleHeight + housingHeight / 2 - 0.12;
+  const backplateBorder = new THREE.Mesh(sharedGeometries.backplateBorder, sharedMaterials.yellowTrim);
+  backplateBorder.position.set(0, housingCenterY, -0.04);
+  const backplateInner = new THREE.Mesh(sharedGeometries.backplateInner, sharedMaterials.housing);
+  backplateInner.position.set(0, housingCenterY, -0.03);
+
   const housing = new THREE.Mesh(sharedGeometries.housing, sharedMaterials.housing);
   housing.position.set(0, housingCenterY, 0);
   housing.castShadow = true;
   housing.receiveShadow = true;
-  group.add(housing);
+  group.add(backplateBorder, backplateInner, housing);
 
-  // Three bulbs protruding slightly on the +Z face of the housing
-  const bulbZ = housingDepth / 2 + 0.03;
+  // Three signal lenses + realistic curved sun visors protruding on +Z face
+  const bulbZ = housingDepth / 2 + 0.02;
   const bulbOffsetsY = {
-    RED: 0.4,
+    RED: 0.41,
     YELLOW: 0.0,
-    GREEN: -0.4,
+    GREEN: -0.41,
   };
 
   const bulbs = {};
   for (const state of ['RED', 'YELLOW', 'GREEN']) {
+    const yPos = housingCenterY + bulbOffsetsY[state];
     const mat = new THREE.MeshBasicMaterial({
       color: SIGNAL_COLORS[state].dim,
     });
     const bulb = new THREE.Mesh(sharedGeometries.bulb, mat);
-    bulb.position.set(0, housingCenterY + bulbOffsetsY[state], bulbZ);
+    bulb.scale.set(1, 1, 0.55);
+    bulb.position.set(0, yPos, bulbZ);
     bulb.name = `bulb-${config.approach}-${state.toLowerCase()}`;
     group.add(bulb);
     bulbs[state] = bulb;
+
+    const visor = new THREE.Mesh(sharedGeometries.visor, sharedMaterials.visor);
+    visor.position.set(0, yPos + 0.01, bulbZ + 0.06);
+    visor.castShadow = true;
+    group.add(visor);
   }
+
+  // Pedestrian crosswalk signal module mounted mid-pole
+  const pedBox = new THREE.Mesh(sharedGeometries.pedBox, sharedMaterials.housing);
+  pedBox.position.set(0, 2.1, 0.14);
+  pedBox.castShadow = true;
+  const pedLensMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const pedLens = new THREE.Mesh(sharedGeometries.pedLens, pedLensMat);
+  pedLens.position.set(0, 2.1, 0.235);
+  group.add(pedBox, pedLens);
 
   return {
     group,
     axis: config.axis,
     approach: config.approach,
     bulbs,
+    pedLensMat,
   };
 }
 
@@ -220,24 +246,39 @@ function createOverheadGantrySign(scene, { x, z, rotationY, axis }) {
 
   const metalMat = new THREE.MeshStandardMaterial({
     color: 0x334155,
-    metalness: 0.6,
-    roughness: 0.4,
+    metalness: 0.65,
+    roughness: 0.35,
   });
+  const footingMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
 
-  // Two support columns planted on opposite sidewalks (x = +/-4.7)
-  const postGeo = new THREE.CylinderGeometry(0.12, 0.15, 5.2, 10);
+  // Two heavy steel columns with concrete footings planted on opposite sidewalks (x = +/-4.7)
+  const postGeo = new THREE.CylinderGeometry(0.11, 0.15, 5.35, 10);
+  const footingGeo = new THREE.CylinderGeometry(0.24, 0.28, 0.42, 8);
   for (const px of [-4.7, 4.7]) {
+    const footing = new THREE.Mesh(footingGeo, footingMat);
+    footing.position.set(px, 0.21, 0);
     const post = new THREE.Mesh(postGeo, metalMat);
-    post.position.set(px, 2.6, 0);
+    post.position.set(px, 2.68, 0);
     post.castShadow = true;
-    group.add(post);
+    group.add(footing, post);
   }
 
-  // Horizontal span beam
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.24, 0.24), metalMat);
-  beam.position.set(0, 5.05, 0);
-  beam.castShadow = true;
-  group.add(beam);
+  // Realistic double-chord steel space-truss span with vertical struts
+  const chordGeo = new THREE.BoxGeometry(9.6, 0.12, 0.18);
+  const upperChord = new THREE.Mesh(chordGeo, metalMat);
+  upperChord.position.set(0, 5.32, 0);
+  upperChord.castShadow = true;
+  const lowerChord = new THREE.Mesh(chordGeo, metalMat);
+  lowerChord.position.set(0, 4.62, 0);
+  lowerChord.castShadow = true;
+  group.add(upperChord, lowerChord);
+
+  const strutGeo = new THREE.BoxGeometry(0.08, 0.7, 0.12);
+  for (let sx = -4.2; sx <= 4.2; sx += 1.2) {
+    const strut = new THREE.Mesh(strutGeo, metalMat);
+    strut.position.set(sx, 4.97, 0);
+    group.add(strut);
+  }
 
   // Sign housing
   const casing = new THREE.Mesh(
@@ -360,6 +401,10 @@ export class TrafficLightController {
         const bulb = assembly.bulbs[state];
         const targetHex = state === activeState ? SIGNAL_COLORS[state].active : SIGNAL_COLORS[state].dim;
         bulb.material.color.setHex(targetHex);
+      }
+      if (assembly.pedLensMat) {
+        // Walk signal is green when vehicles on this approach have RED
+        assembly.pedLensMat.color.setHex(activeState === 'RED' ? 0x22c55e : 0xef4444);
       }
     }
   }
@@ -618,22 +663,41 @@ export function createTrafficLights(scene) {
   const rootGroup = new THREE.Group();
   rootGroup.name = 'traffic-lights-group';
 
+  const visorGeo = new THREE.CylinderGeometry(0.145, 0.145, 0.18, 12, 1, true, -Math.PI / 2, Math.PI);
+  visorGeo.rotateX(-Math.PI / 2);
+
   const sharedGeometries = {
-    pole: new THREE.CylinderGeometry(0.1, 0.13, 3.2, 12),
-    housing: new THREE.BoxGeometry(0.48, 1.35, 0.42),
+    base: new THREE.CylinderGeometry(0.18, 0.23, 0.36, 8),
+    pole: new THREE.CylinderGeometry(0.09, 0.125, 3.35, 12),
+    housing: new THREE.BoxGeometry(0.46, 1.36, 0.38),
+    backplateBorder: new THREE.BoxGeometry(0.64, 1.54, 0.03),
+    backplateInner: new THREE.BoxGeometry(0.58, 1.48, 0.035),
     bulb: new THREE.SphereGeometry(0.13, 14, 14),
+    visor: visorGeo,
+    pedBox: new THREE.BoxGeometry(0.24, 0.32, 0.18),
+    pedLens: new THREE.PlaneGeometry(0.16, 0.22),
   };
 
   const sharedMaterials = {
     metal: new THREE.MeshStandardMaterial({
       color: 0x334155,
-      metalness: 0.6,
-      roughness: 0.4,
+      metalness: 0.65,
+      roughness: 0.35,
     }),
     housing: new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
+      color: 0x111827,
       metalness: 0.3,
-      roughness: 0.6,
+      roughness: 0.55,
+    }),
+    visor: new THREE.MeshStandardMaterial({
+      color: 0x111827,
+      metalness: 0.3,
+      roughness: 0.55,
+      side: THREE.DoubleSide,
+    }),
+    yellowTrim: new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      roughness: 0.45,
     }),
   };
 
