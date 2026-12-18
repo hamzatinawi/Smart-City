@@ -324,7 +324,8 @@ function createInnovationHub(scene, x, z) {
     name: 'Smart Innovation Hub',
     type: 'Data & AI Center',
     function: 'City cloud & IoT telemetry',
-    energy: '1450 kWh',
+    dayEnergyKw: 980,
+    nightEnergyKw: 1220,
     status: 'Operational',
   }, x, z, Math.PI / 2);
 
@@ -350,7 +351,8 @@ function createVerticalFarm(scene, x, z) {
     name: 'Eco Vertical Farm',
     type: 'Smart Agriculture',
     function: 'Hydroponic urban food supply',
-    energy: '620 kWh',
+    dayEnergyKw: 480,
+    nightEnergyKw: 790,
     status: 'Operational',
   }, x, z, -Math.PI / 2);
 
@@ -375,7 +377,8 @@ function createMobilityHub(scene, x, z) {
     name: 'Smart Mobility Hub',
     type: 'EV Transit Center',
     function: 'Autonomous shuttle & EV hub',
-    energy: '780 kWh',
+    dayEnergyKw: 620,
+    nightEnergyKw: 840,
     status: 'Operational',
   }, x, z, -Math.PI / 2);
 
@@ -397,7 +400,8 @@ function createScienceDome(scene, x, z) {
     name: 'Smart Science Dome',
     type: 'Civic & Research',
     function: 'Public exhibitions & STEM center',
-    energy: '510 kWh',
+    dayEnergyKw: 390,
+    nightEnergyKw: 540,
     status: 'Operational',
   }, x, z, Math.PI / 2);
 
@@ -1067,15 +1071,16 @@ export function createBuildings(scene) {
   createResidentialBlock(scene, -46, 32, 'Residential Block F', 6);
   createResidentialBlock(scene, -46, 46, 'Residential Block G', 4);
 
+  // Outer North/South Smart Districts (widely spaced for an open, uncluttered city)
+  createInnovationHub(scene, -30, -68);
+  createMobilityHub(scene, 30, -68);
+  createVerticalFarm(scene, 30, 68);
+  createScienceDome(scene, -30, 68);
+
   // Orthogonal Smart Grid power conduits connecting Power Plant to city blocks
   createSmartGridConduits(scene);
+  syncBuildingEnergyProfiles();
   updateGridTelemetry(0);
-
-  // Outer Smart Districts (expanding the city skyline)
-  createInnovationHub(scene, -47, -18);
-  createMobilityHub(scene, 47, -18);
-  createVerticalFarm(scene, 47, 18);
-  createScienceDome(scene, -47, 18);
 
   return buildings;
 }

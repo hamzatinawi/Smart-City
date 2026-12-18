@@ -19,6 +19,9 @@ const fogController = sceneSetup?.fogController || null;
 const envResult = createEnvironment(scene);
 const streetLamps = Array.isArray(envResult) ? envResult : envResult?.streetLamps || [];
 const parkingLot = Array.isArray(envResult) ? null : envResult?.parkingLot || null;
+if (parkingLot) {
+  window.parkingLot = parkingLot;
+}
 
 // 3. Setup Traffic Lights, Vehicles, and Articulated Pedestrians
 const trafficController = createTrafficLights(scene);

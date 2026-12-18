@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 
 const ROAD_Y = 0.02;
-const LANE_MIN_S = -56;
-const LANE_MAX_S = 56;
-const LANE_LENGTH = LANE_MAX_S - LANE_MIN_S; // 112 units spanning tunnel-to-tunnel
-const TUNNEL_HIDE_S = 54.5; // Completely hidden inside the 49..65 highway tunnels
+const LANE_MIN_S = -85;
+const LANE_MAX_S = 85;
+const LANE_LENGTH = LANE_MAX_S - LANE_MIN_S; // 170 units matching the open expanded 180x180 city
 const STOP_LINE_S = -5.1; // Right before the zebra crosswalks & stop lines at +/-5.0
 
 // Right-hand driving lane definitions matching environment.js (roadWidth = 8, lanes at +/-2)
@@ -786,8 +785,7 @@ export function updateVehicles(vehicleSystem, deltaTime, elapsedTime = 0) {
         vehicle.s -= LANE_LENGTH;
       }
 
-      // Hide only while deep inside the dark tunnel portal so wrapping is invisible
-      vehicle.mesh.visible = Math.abs(vehicle.s) < TUNNEL_HIDE_S;
+      vehicle.mesh.visible = true;
       syncVehicleTransform(vehicle);
 
       // Rotate all 4 wheels proportionally to distance traveled

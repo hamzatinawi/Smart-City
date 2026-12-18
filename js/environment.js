@@ -285,78 +285,29 @@ function createNatureAndTrees(scene) {
     leafGeo: new THREE.IcosahedronGeometry(0.88, 1),
   };
 
-  const border = 38.5;
-  const roadGapHalf = 7.5;
+  // Airy, uncluttered tree border around the expanded 180x180 city (open gaps at roads)
+  const border = 86;
+  const roadGapHalf = 10;
   const placements = [];
 
-  for (let coord = -38.5; coord <= 38.5; coord += 5.5) {
+  for (let coord = -84; coord <= 84; coord += 12) {
     if (Math.abs(coord) >= roadGapHalf) {
-      placements.push([-border, coord], [border, coord]);
-    }
-  }
-  for (let coord = -33; coord <= 33; coord += 5.5) {
-    if (Math.abs(coord) >= roadGapHalf) {
-      placements.push([coord, -border], [coord, border]);
+      placements.push([-border, coord], [border, coord], [coord, -border], [coord, border]);
     }
   }
 
-  // Inner lawn trees clear of all buildings, roads, sidewalks, park, bus shelter, and parking lot
-  placements.push(
-    [-8.5, -24],
-    [-8.5, -34],
-    [-34, -24],
-    [-34, -34],
-    [-8.5, 10],
-    [-20.5, 22],
-    [-20.5, 8.5],
-    [-34.5, 22],
-    [9.5, 8.5],
-    [9.5, 33.5],
-    [34, 8.5],
-    [34, 33.5]
-  );
-
-  for (let i = 0; i < 44; i++) {
-    const angle = (i / 44) * Math.PI * 2 + 0.11;
-    const dist = 52 + (i % 6) * 15;
-    const x = Math.cos(angle) * dist;
-    const z = Math.sin(angle) * dist;
-    if (Math.abs(x) > 11 && Math.abs(z) > 11) {
-      placements.push([x, z]);
-    }
-  }
+  // A few calm open-lawn accent trees (plenty of breathing room around buildings)
+  placements.push([-20.5, 22], [9.5, 33.5], [-16, -66], [16, -66], [16, 66], [-16, 66]);
 
   placements.forEach(([x, z], index) => {
-    const isOuter = Math.abs(x) > 42 || Math.abs(z) > 42;
-    const scale = (isOuter ? 1.2 : 0.88) + ((index * 37) % 10) * 0.04;
+    const scale = 0.95 + (index % 4) * 0.08;
     const isPine = index % 2 === 0;
     const color = TREE_GREENS[index % TREE_GREENS.length];
     const tree = createRealisticTree(scale, isPine, color, shared);
-    tree.position.set(x, isOuter ? -0.05 : 0, z);
+    tree.position.set(x, 0, z);
     tree.rotation.y = (index * 1.1) % (Math.PI * 2);
     natureGroup.add(tree);
   });
-
-  const hillMat = new THREE.MeshStandardMaterial({
-    color: 0x355e2c,
-    roughness: 0.95,
-    flatShading: true,
-  });
-  const hillSpecs = [
-    [-95, -95, 32, 8, 26],
-    [105, -88, 36, 9, 28],
-    [92, 102, 34, 8.5, 30],
-    [-108, 86, 38, 10, 26],
-    [-65, -125, 28, 7, 22],
-    [125, 62, 30, 7.5, 24],
-  ];
-  for (const [hx, hz, sx, sy, sz] of hillSpecs) {
-    const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 7), hillMat);
-    hill.scale.set(sx, sy, sz);
-    hill.position.set(hx, -2.5, hz);
-    hill.receiveShadow = true;
-    natureGroup.add(hill);
-  }
 
   scene.add(natureGroup);
 }
@@ -377,7 +328,7 @@ function createOuterHighwayExtensions(scene, textureLoader) {
   });
   const dashMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
 
-  const extLength = 160;
+  const extLength = 410;
   const roadWidth = 8;
   const extY = 0.012;
 
@@ -391,16 +342,16 @@ function createOuterHighwayExtensions(scene, textureLoader) {
 
   for (const dir of [-1, 1]) {
     const nsRoad = new THREE.Mesh(nsArmGeo, roadMat);
-    nsRoad.position.set(0, extY, dir * (40 + extLength / 2));
+    nsRoad.position.set(0, extY, dir * (90 + extLength / 2));
     nsRoad.receiveShadow = true;
     scene.add(nsRoad);
 
     const ewRoad = new THREE.Mesh(ewArmGeo, roadMat);
-    ewRoad.position.set(dir * (40 + extLength / 2), extY, 0);
+    ewRoad.position.set(dir * (90 + extLength / 2), extY, 0);
     ewRoad.receiveShadow = true;
     scene.add(ewRoad);
 
-    for (let offset = 43; offset <= 190; offset += 6) {
+    for (let offset = 94; offset <= 480; offset += 8) {
       const dNS = new THREE.Mesh(dashNSGeo, dashMat);
       dNS.rotation.x = -Math.PI / 2;
       dNS.position.set(0, extY + 0.008, dir * offset);
@@ -412,6 +363,189 @@ function createOuterHighwayExtensions(scene, textureLoader) {
       scene.add(dEW);
     }
   }
+}
+
+/**
+ * Builds an elevated Autonomous Smart Monorail loop at |coord| = 58, y = 6.2
+ * giving wide, uncluttered breathing room around all city blocks.
+ */
+function createSmartMonorail(scene) {
+  const railGroup = new THREE.Group();
+  railGroup.name = 'smart-monorail-system';
+
+  const R = 58;
+  const Y = 6.2;
+
+  const trackMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.35 });
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6, metalness: 0.4 });
+  const powerRailMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+  // Closed rectangular-rounded CatmullRom path around the city
+  const pts = [
+    new THREE.Vector3(-R + 4, Y, -R),
+    new THREE.Vector3(R - 4, Y, -R),
+    new THREE.Vector3(R, Y, -R + 4),
+    new THREE.Vector3(R, Y, R - 4),
+    new THREE.Vector3(R - 4, Y, R),
+    new THREE.Vector3(-R + 4, Y, R),
+    new THREE.Vector3(-R, Y, R - 4),
+    new THREE.Vector3(-R, Y, -R + 4),
+  ];
+  const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.25);
+
+  // Main guideway beam + glowing cyan power stripe
+  const guideway = new THREE.Mesh(new THREE.TubeGeometry(curve, 180, 0.38, 8, true), trackMat);
+  guideway.castShadow = true;
+  guideway.receiveShadow = true;
+  railGroup.add(guideway);
+
+  const glowCurve = new THREE.CatmullRomCurve3(
+    pts.map((p) => new THREE.Vector3(p.x, p.y - 0.34, p.z)),
+    true,
+    'catmullrom',
+    0.25
+  );
+  const glowStrip = new THREE.Mesh(new THREE.TubeGeometry(glowCurve, 180, 0.08, 6, true), powerRailMat);
+  railGroup.add(glowStrip);
+
+  // Support pillars placed clear of the 4 main road corridors (|coord| > 9)
+  const pillarGeo = new THREE.CylinderGeometry(0.28, 0.42, Y, 10);
+  const capGeo = new THREE.BoxGeometry(1.4, 0.35, 1.4);
+  for (let i = 0; i < 24; i++) {
+    const p = curve.getPointAt(i / 24);
+    if (Math.abs(p.x) < 9.5 || Math.abs(p.z) < 9.5) continue;
+    const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+    pillar.position.set(p.x, Y / 2, p.z);
+    pillar.castShadow = true;
+    const cap = new THREE.Mesh(capGeo, pillarMat);
+    cap.position.set(p.x, Y - 0.2, p.z);
+    railGroup.add(pillar, cap);
+  }
+
+  // Helper to build a sleek 3-car autonomous monorail train
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2, metalness: 0.5 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.12, metalness: 0.65 });
+  const ledCyanMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+  const ledHeadMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+
+  function makeTrain(accentHex) {
+    const cars = [];
+    const accentMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.3, metalness: 0.4 });
+    for (let c = 0; c < 3; c++) {
+      const car = new THREE.Group();
+      const shell = new THREE.Mesh(new THREE.BoxGeometry(1.38, 1.45, 4.4), bodyMat);
+      shell.position.y = 1.05;
+      shell.castShadow = true;
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.55, 3.85), glassMat);
+      win.position.y = 1.18;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.43, 0.14, 4.42), accentMat);
+      stripe.position.y = 0.68;
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.06, 4.3), ledCyanMat);
+      glow.position.y = 0.48;
+      car.add(shell, win, stripe, glow);
+      if (c === 0) {
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 0.12), ledHeadMat);
+        nose.position.set(0, 0.78, 2.22);
+        car.add(nose);
+      }
+      railGroup.add(car);
+      cars.push(car);
+    }
+    return cars;
+  }
+
+  const trains = [
+    { cars: makeTrain(0x0284c7), offset: 0.0, dir: 1, speed: 0.022 },
+    { cars: makeTrain(0x10b981), offset: 0.5, dir: -1, speed: 0.019 },
+  ];
+
+  scene.add(railGroup);
+
+  const carSpacingU = 0.0155;
+  const tmpPos = new THREE.Vector3();
+  const tmpTan = new THREE.Vector3();
+
+  return (elapsedTime = 0) => {
+    for (const train of trains) {
+      for (let c = 0; c < train.cars.length; c++) {
+        let u = (train.offset + elapsedTime * train.speed * train.dir - c * carSpacingU * train.dir) % 1;
+        if (u < 0) u += 1;
+        curve.getPointAt(u, tmpPos);
+        curve.getTangentAt(u, tmpTan);
+        train.cars[c].position.copy(tmpPos);
+        train.cars[c].lookAt(
+          tmpPos.x + tmpTan.x * train.dir,
+          tmpPos.y + tmpTan.y * train.dir,
+          tmpPos.z + tmpTan.z * train.dir
+        );
+      }
+    }
+  };
+}
+
+/**
+ * Adds 4 autonomous flying quadcopter drones patrolling smoothly above the city.
+ */
+function createFlyingDrones(scene) {
+  const dronesGroup = new THREE.Group();
+  dronesGroup.name = 'autonomous-drones';
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.6 });
+  const armMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4 });
+  const rotorMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.65 });
+
+  const configs = [
+    { radiusX: 28, radiusZ: 22, alt: 16, speed: 0.42, phase: 0, led: 0x22d3ee },
+    { radiusX: 38, radiusZ: 34, alt: 21, speed: -0.32, phase: 1.7, led: 0x22c55e },
+    { radiusX: 19, radiusZ: 30, alt: 18, speed: 0.5, phase: 3.1, led: 0xf59e0b },
+    { radiusX: 44, radiusZ: 26, alt: 25, speed: -0.28, phase: 4.6, led: 0x38bdf8 },
+  ];
+
+  const drones = configs.map((cfg) => {
+    const group = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.24, 0.75), bodyMat);
+    const led = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 8, 8),
+      new THREE.MeshBasicMaterial({ color: cfg.led })
+    );
+    led.position.y = -0.15;
+    group.add(core, led);
+
+    const rotors = [];
+    for (const [ax, az] of [
+      [-0.55, -0.55],
+      [0.55, -0.55],
+      [-0.55, 0.55],
+      [0.55, 0.55],
+    ]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.08), armMat);
+      arm.position.set(ax * 0.55, 0.04, az * 0.55);
+      arm.rotation.y = Math.atan2(ax, az);
+      const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.03, 10), rotorMat);
+      rotor.position.set(ax, 0.14, az);
+      group.add(arm, rotor);
+      rotors.push(rotor);
+    }
+
+    dronesGroup.add(group);
+    return { group, rotors, cfg };
+  });
+
+  scene.add(dronesGroup);
+
+  return (elapsedTime = 0) => {
+    for (const d of drones) {
+      const t = elapsedTime * d.cfg.speed + d.cfg.phase;
+      const x = Math.cos(t) * d.cfg.radiusX;
+      const z = Math.sin(t * 1.0) * d.cfg.radiusZ;
+      const y = d.cfg.alt + Math.sin(t * 2.2) * 1.6;
+      d.group.position.set(x, y, z);
+      d.group.rotation.y = -t;
+      for (const r of d.rotors) {
+        r.rotation.y = elapsedTime * 28;
+      }
+    }
+  };
 }
 
 /**
@@ -931,7 +1065,7 @@ function createSmartStreetFurniture(scene, textures) {
   const binSpots = [
     { x: 7.2, z: -20.5, rotY: -Math.PI / 2 },
     { x: -7.2, z: 14.5, rotY: Math.PI / 2 },
-    { x: 14.5, z: -7.2, rotY: Math.PI },
+    { x: 7.2, z: -18.2, rotY: -Math.PI / 2 },
   ];
 
   for (const spot of binSpots) {
@@ -1042,29 +1176,38 @@ function createStreetLamps(scene, textures) {
   const bulbGeo = new THREE.SphereGeometry(0.24, 16, 12);
 
   const lampPlacements = [
-    // 4 main intersection corners (aimed inward toward (0,0))
+    // 4 main intersection corners
     { x: 5.2, z: 5.2, dx: -1, dz: -1, hasLight: true },
     { x: -5.2, z: 5.2, dx: 1, dz: -1, hasLight: true },
     { x: 5.2, z: -5.2, dx: -1, dz: 1, hasLight: true },
     { x: -5.2, z: -5.2, dx: 1, dz: 1, hasLight: true },
-    // 8 mid-avenue lamps along N/S and E/W sidewalks (aimed onto the road)
-    { x: 5.7, z: 19, dx: -1, dz: 0, hasLight: true },
-    { x: -5.7, z: 19, dx: 1, dz: 0, hasLight: true },
-    { x: 5.7, z: -19, dx: -1, dz: 0, hasLight: true },
-    { x: -5.7, z: -19, dx: 1, dz: 0, hasLight: true },
-    { x: 19, z: 5.7, dx: 0, dz: -1, hasLight: true },
-    { x: 19, z: -5.7, dx: 0, dz: 1, hasLight: true },
-    { x: -19, z: 5.7, dx: 0, dz: -1, hasLight: true },
-    { x: -19, z: -5.7, dx: 0, dz: 1, hasLight: true },
-    // 8 outer-avenue lamps near city entrances
-    { x: 5.7, z: 33, dx: -1, dz: 0, hasLight: false },
-    { x: -5.7, z: 33, dx: 1, dz: 0, hasLight: false },
-    { x: 5.7, z: -33, dx: -1, dz: 0, hasLight: false },
-    { x: -5.7, z: -33, dx: 1, dz: 0, hasLight: false },
-    { x: 33, z: 5.7, dx: 0, dz: -1, hasLight: false },
-    { x: 33, z: -5.7, dx: 0, dz: 1, hasLight: false },
-    { x: -33, z: 5.7, dx: 0, dz: -1, hasLight: false },
-    { x: -33, z: -5.7, dx: 0, dz: 1, hasLight: false },
+    // 8 inner-avenue lamps at +/-22
+    { x: 5.7, z: 22, dx: -1, dz: 0, hasLight: true },
+    { x: -5.7, z: 22, dx: 1, dz: 0, hasLight: true },
+    { x: 5.7, z: -22, dx: -1, dz: 0, hasLight: true },
+    { x: -5.7, z: -22, dx: 1, dz: 0, hasLight: true },
+    { x: 22, z: 5.7, dx: 0, dz: -1, hasLight: true },
+    { x: 22, z: -5.7, dx: 0, dz: 1, hasLight: true },
+    { x: -22, z: 5.7, dx: 0, dz: -1, hasLight: true },
+    { x: -22, z: -5.7, dx: 0, dz: 1, hasLight: true },
+    // 8 mid-avenue lamps at +/-46
+    { x: 5.7, z: 46, dx: -1, dz: 0, hasLight: false },
+    { x: -5.7, z: 46, dx: 1, dz: 0, hasLight: false },
+    { x: 5.7, z: -46, dx: -1, dz: 0, hasLight: false },
+    { x: -5.7, z: -46, dx: 1, dz: 0, hasLight: false },
+    { x: 46, z: 5.7, dx: 0, dz: -1, hasLight: false },
+    { x: 46, z: -5.7, dx: 0, dz: 1, hasLight: false },
+    { x: -46, z: 5.7, dx: 0, dz: -1, hasLight: false },
+    { x: -46, z: -5.7, dx: 0, dz: 1, hasLight: false },
+    // 8 outer-avenue lamps at +/-70
+    { x: 5.7, z: 70, dx: -1, dz: 0, hasLight: false },
+    { x: -5.7, z: 70, dx: 1, dz: 0, hasLight: false },
+    { x: 5.7, z: -70, dx: -1, dz: 0, hasLight: false },
+    { x: -5.7, z: -70, dx: 1, dz: 0, hasLight: false },
+    { x: 70, z: 5.7, dx: 0, dz: -1, hasLight: false },
+    { x: 70, z: -5.7, dx: 0, dz: 1, hasLight: false },
+    { x: -70, z: 5.7, dx: 0, dz: -1, hasLight: false },
+    { x: -70, z: -5.7, dx: 0, dz: 1, hasLight: false },
   ];
 
   for (const cfg of lampPlacements) {
@@ -1144,13 +1287,13 @@ export function createEnvironment(scene) {
   const grassTexture = textureLoader.load('textures/grass.jpg');
   grassTexture.wrapS = THREE.RepeatWrapping;
   grassTexture.wrapT = THREE.RepeatWrapping;
-  grassTexture.repeat.set(16, 16);
+  grassTexture.repeat.set(34, 34);
   grassTexture.colorSpace = THREE.SRGBColorSpace;
 
   const asphaltTexture = textureLoader.load('textures/asphalt.jpg');
   asphaltTexture.wrapS = THREE.RepeatWrapping;
   asphaltTexture.wrapT = THREE.RepeatWrapping;
-  asphaltTexture.repeat.set(2, 9);
+  asphaltTexture.repeat.set(2, 22);
   asphaltTexture.colorSpace = THREE.SRGBColorSpace;
 
   const intersectionAsphalt = textureLoader.load('textures/asphalt.jpg');
@@ -1159,9 +1302,9 @@ export function createEnvironment(scene) {
   intersectionAsphalt.repeat.set(2, 2);
   intersectionAsphalt.colorSpace = THREE.SRGBColorSpace;
 
-  // 2. Extended Outer Horizon Terrain
+  // 2. Vast Extended Outer Horizon Terrain (1000x1000)
   const outerGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(400, 400),
+    new THREE.PlaneGeometry(1000, 1000),
     new THREE.MeshStandardMaterial({ map: textures.meadowTex, roughness: 0.95 })
   );
   outerGround.rotation.x = -Math.PI / 2;
@@ -1169,18 +1312,18 @@ export function createEnvironment(scene) {
   outerGround.receiveShadow = true;
   scene.add(outerGround);
 
-  // 3. Base Grass Ground
+  // 3. Expanded Base Grass Ground (180x180)
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(80, 80),
+    new THREE.PlaneGeometry(180, 180),
     new THREE.MeshStandardMaterial({ map: grassTexture, roughness: 0.9 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // 4. Cross-Intersection Roads & Outer Highway Extensions
+  // 4. Open Cross-Intersection Roads & Horizon Extensions (no tunnels)
   const roadWidth = 8;
-  const armLength = 36;
+  const armLength = 86; // Extends cleanly from +/-4 to +/-90
   const roadY = 0.02;
 
   const roadArmMatNS = new THREE.MeshStandardMaterial({ map: asphaltTexture, roughness: 0.85 });
@@ -1227,7 +1370,7 @@ export function createEnvironment(scene) {
   const dashGeoEW = new THREE.PlaneGeometry(2.2, 0.22);
   const studGeo = new THREE.BoxGeometry(0.14, 0.025, 0.14);
 
-  for (let offset = 7; offset <= 37; offset += 5) {
+  for (let offset = 7; offset <= 82; offset += 5) {
     for (const dir of [-1, 1]) {
       const dashNS = new THREE.Mesh(dashGeoNS, dashMat);
       dashNS.rotation.x = -Math.PI / 2;
@@ -1241,7 +1384,7 @@ export function createEnvironment(scene) {
       dashEW.receiveShadow = true;
       scene.add(dashEW);
 
-      if (offset < 37) {
+      if (offset < 82) {
         const studNS = new THREE.Mesh(studGeo, studMat);
         studNS.position.set(0, roadY + 0.012, dir * (offset + 2.5));
         const studEW = new THREE.Mesh(studGeo, studMat);
@@ -1251,13 +1394,13 @@ export function createEnvironment(scene) {
     }
   }
 
-  // 5. Stone-Paved Sidewalks bordering the cross intersection
+  // 5. Stone-Paved Sidewalks bordering the open avenues (+/-4..+/-86)
   const sidewalkTexNS = textures.sidewalkTex.clone();
-  sidewalkTexNS.repeat.set(1, 18);
+  sidewalkTexNS.repeat.set(1, 41);
   sidewalkTexNS.needsUpdate = true;
 
   const sidewalkTexEW = textures.sidewalkTex.clone();
-  sidewalkTexEW.repeat.set(17, 1);
+  sidewalkTexEW.repeat.set(40, 1);
   sidewalkTexEW.needsUpdate = true;
 
   const swMatNS = new THREE.MeshStandardMaterial({ map: sidewalkTexNS, roughness: 0.82 });
@@ -1265,29 +1408,31 @@ export function createEnvironment(scene) {
 
   const sidewalkWidth = 2;
   const sidewalkHeight = 0.16;
-  const swGeoNS = new THREE.BoxGeometry(sidewalkWidth, sidewalkHeight, 36);
-  const swGeoEW = new THREE.BoxGeometry(34, sidewalkHeight, sidewalkWidth);
+  const swGeoNS = new THREE.BoxGeometry(sidewalkWidth, sidewalkHeight, 82);
+  const swGeoEW = new THREE.BoxGeometry(80, sidewalkHeight, sidewalkWidth);
 
   for (const xDir of [-1, 1]) {
     for (const zDir of [-1, 1]) {
       const swNS = new THREE.Mesh(swGeoNS, swMatNS);
-      swNS.position.set(xDir * 5, sidewalkHeight / 2, zDir * 22);
+      swNS.position.set(xDir * 5, sidewalkHeight / 2, zDir * 45);
       swNS.receiveShadow = true;
       swNS.castShadow = true;
       scene.add(swNS);
 
       const swEW = new THREE.Mesh(swGeoEW, swMatEW);
-      swEW.position.set(xDir * 23, sidewalkHeight / 2, zDir * 5);
+      swEW.position.set(xDir * 46, sidewalkHeight / 2, zDir * 5);
       swEW.receiveShadow = true;
       swEW.castShadow = true;
       scene.add(swEW);
     }
   }
 
-  // 6. 20 Gooseneck Smart Streetlamps along intersection + avenues
+  // 6. 28 Gooseneck Smart Streetlamps spaced cleanly along all 4 avenues
   const streetLamps = createStreetLamps(scene, textures);
 
-  // 7. Nature, Park Plaza, Smart Bus Shelter, Street Furniture, Clouds & Parking Hub
+  // 7. Monorail, Flying Drones, Nature, Park Plaza, Bus Shelter, Kiosks, Clouds & Parking Hub
+  const updateMonorail = createSmartMonorail(scene);
+  const updateDrones = createFlyingDrones(scene);
   createNatureAndTrees(scene);
   const updatePark = createSmartParkPlaza(scene, textures);
   createSmartBusShelter(scene, textures);
@@ -1302,6 +1447,8 @@ export function createEnvironment(scene) {
       updatePark(elapsedTime);
       skyClouds.update(elapsedTime);
       parkingLot.update(elapsedTime);
+      updateMonorail(elapsedTime);
+      updateDrones(elapsedTime);
     },
     setNightMode(isNight) {
       skyClouds.setNightMode(isNight);

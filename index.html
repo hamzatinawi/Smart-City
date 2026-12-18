@@ -19,8 +19,15 @@
 <body>
   <!-- Floating HUD Overlay (Top-Left Corner) -->
   <div id="hud">
-    <h1>Smart City — CSCI452</h1>
-    <p class="subtitle">Nile University Computer Graphics</p>
+    <div class="hud-header">
+      <div>
+        <h1>Smart City — CSCI452</h1>
+        <p class="subtitle">Nile University Computer Graphics</p>
+      </div>
+      <button id="btn-toggle-hud" type="button" title="Collapse HUD">−</button>
+    </div>
+
+    <div id="hud-body">
 
     <!-- Part 3: Day / Night Toggle Control -->
     <div class="hud-section">
@@ -59,6 +66,19 @@
         <button id="btn-smart-fog" class="hud-btn" type="button">Smart Fog</button>
       </div>
       <span id="traffic-mode-status" class="hud-status-line">Traffic: Auto / Adaptive</span>
+    </div>
+
+    <!-- Smart City Subsystems Summary -->
+    <div id="smart-systems-panel" class="hud-section">
+      <h2>Smart Systems</h2>
+      <div class="smart-badges">
+        <span class="smart-badge">Parking: <strong id="hud-parking">2/6 Free</strong></span>
+        <span class="smart-badge">Monorail: <strong>2 Trains</strong></span>
+        <span class="smart-badge">Drones: <strong>4 Active</strong></span>
+        <span class="smart-badge">AQI: <strong class="badge-good">24 Good</strong></span>
+      </div>
+      <span class="hud-status-line">Shortcuts: F (Fog) · P (Drone)</span>
+    </div>
     </div>
   </div>
 

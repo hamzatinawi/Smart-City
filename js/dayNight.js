@@ -86,12 +86,12 @@ function createSkyAndCelestials(scene) {
       }
     `,
   });
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(230, 24, 16), skyDomeMat);
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(480, 24, 16), skyDomeMat);
   scene.add(skyDome);
 
   // Sun with soft corona glow
   sunGroup = new THREE.Group();
-  sunGroup.position.set(62, 78, 48);
+  sunGroup.position.set(110, 140, 88);
   const sunCore = new THREE.Mesh(
     new THREE.SphereGeometry(3.0, 20, 20),
     new THREE.MeshBasicMaterial({ color: 0xfffbeb, fog: false })
@@ -110,7 +110,7 @@ function createSkyAndCelestials(scene) {
 
   // Moon with soft silver-blue aura
   moonGroup = new THREE.Group();
-  moonGroup.position.set(-56, 68, -44);
+  moonGroup.position.set(-98, 122, -78);
   moonGroup.visible = false;
   const moonCore = new THREE.Mesh(
     new THREE.SphereGeometry(2.3, 20, 20),
@@ -134,7 +134,7 @@ function createSkyAndCelestials(scene) {
   for (let i = 0; i < starCount; i++) {
     const theta = ((i * 137.508) % 360) * (Math.PI / 180);
     const phi = Math.acos(0.16 + ((i * 29) % 84) / 100);
-    const radius = 175 + (i % 18);
+    const radius = 340 + (i % 24);
     positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
     positions[i * 3 + 1] = radius * Math.cos(phi);
     positions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
@@ -335,9 +335,9 @@ export function setupDayNight(scene, streetLamps, options = {}) {
   directionalLight.shadow.mapSize.width = 2048;
   directionalLight.shadow.mapSize.height = 2048;
   directionalLight.shadow.camera.near = 0.5;
-  directionalLight.shadow.camera.far = 180;
+  directionalLight.shadow.camera.far = 260;
 
-  const shadowExtent = 62;
+  const shadowExtent = 95;
   directionalLight.shadow.camera.left = -shadowExtent;
   directionalLight.shadow.camera.right = shadowExtent;
   directionalLight.shadow.camera.top = shadowExtent;

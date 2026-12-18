@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-const NORMAL_FOG_DENSITY = 0.012;
-const HEAVY_FOG_DENSITY = 0.032;
+const NORMAL_FOG_DENSITY = 0.0038;
+const HEAVY_FOG_DENSITY = 0.024;
 const DAY_FOG_COLOR = 0x87ceeb;
 const NIGHT_FOG_COLOR = 0x0b1026;
 
-const DRONE_ORBIT_RADIUS = 33;
-const DRONE_BASE_ALTITUDE = 20;
+const DRONE_ORBIT_RADIUS = 74;
+const DRONE_BASE_ALTITUDE = 36;
 const DRONE_ANGULAR_SPEED = 0.22;
 const DRONE_TARGET = new THREE.Vector3(0, 1.5, 0);
 
@@ -219,9 +219,9 @@ export function initScene() {
     60,
     window.innerWidth / window.innerHeight,
     0.1,
-    1000
+    1400
   );
-  camera.position.set(22, 18, 25);
+  camera.position.set(48, 36, 52);
 
   // 3. Create the WebGL Renderer
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -239,8 +239,8 @@ export function initScene() {
   controls.dampingFactor = 0.05;
   controls.target.set(0, 0, 0);
   controls.minDistance = 8;
-  controls.maxDistance = 55;
-  controls.maxPolarAngle = Math.PI / 2 - 0.12;
+  controls.maxDistance = 175;
+  controls.maxPolarAngle = Math.PI / 2 - 0.07;
   controls.update();
 
   // 5. Handle Browser Window Resize

@@ -146,6 +146,21 @@ export function setupHUD(deps = {}) {
   droneController?.onChange?.(() => renderTrafficStatus());
   fogController?.onChange?.(() => renderTrafficStatus());
 
+  const hudEl = document.getElementById('hud');
+  const btnToggleHud = document.getElementById('btn-toggle-hud');
+  btnToggleHud?.addEventListener('click', () => {
+    const collapsed = hudEl?.classList.toggle('is-collapsed');
+    if (btnToggleHud) {
+      btnToggleHud.textContent = collapsed ? '+' : '−';
+      btnToggleHud.title = collapsed ? 'Expand HUD' : 'Collapse HUD';
+    }
+  });
+
+  const parkingEl = document.getElementById('hud-parking');
+  if (parkingEl && window.parkingLot) {
+    parkingEl.textContent = `${window.parkingLot.freeCount}/${window.parkingLot.totalSlots} Free`;
+  }
+
   renderTrafficStatus();
   renderGridTelemetry();
 
