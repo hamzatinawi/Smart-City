@@ -91,16 +91,66 @@ function clearHighlight() {
 }
 
 /**
- * Enables mouse selection of the smart buildings using a Raycaster.
- * Clicking a building highlights it and fills the HUD info card;
- * clicking empty space clears the selection.
+ * Enables mouse selection and smooth camera focus on smart buildings using a Raycaster.
+ * Clicking a building highlights it, fills the HUD info card, and smoothly lerps the
+ * camera and OrbitControls target toward it; clicking empty space clears the selection.
  *
  * @param {THREE.Camera} camera - The scene camera
  * @param {THREE.WebGLRenderer} renderer - Its canvas receives the mouse events
  * @param {THREE.Group[]} buildings - Buildings returned by createBuildings()
+ * @param {object} [controls=null] - OrbitControls instance
+ * @param {{ onFocusStart?: () => void }} [options={}]
+ * @returns {{ update: (deltaTime: number) => void, clearSelection: () => void }}
  */
-export function setupBuildingSelection(camera, renderer, buildings) {
+export function setupBuildingSelection(camera, renderer, buildings, controls = null, options = {}) {
   const canvas = renderer.domElement;
+  const focusTarget = new THREE.Vector3();
+  const focusCameraPos = new THREE.Vector3();
+  const box = new THREE.Box3();
+  const boxCenter = new THREE.Vector3();
+  const boxSize = new THREE.Vector3();
+  const offsetDir = new THREE.Vector3();
+  let isFocusing = false;
+
+  // Stop camera focus lerp immediately if the user manually orbits/pans/zooms
+  if (controls && typeof controls.addEventListener === 'function') {
+    controls.addEventListener('start', () => {
+      isFocusing = false;
+    });
+  }
+
+  function startFocus(building) {
+    building.updateMatrixWorld(true);
+    box.setFromObject(building);
+    box.getCenter(boxCenter);
+    box.getSize(boxSize);
+
+    focusTarget.set(boxCenter.x, Math.max(1.2, boxCenter.y * 0.55), boxCenter.z);
+
+    offsetDir.set(camera.position.x - boxCenter.x, 0, camera.position.z - boxCenter.z);
+    if (offsetDir.lengthSq() < 0.001) {
+      offsetDir.set(1, 0, 1);
+    }
+    offsetDir.normalize();
+
+    const span = Math.max(boxSize.x, boxSize.y, boxSize.z);
+    const distance = Math.min(34, Math.max(10, span * 1.15 + 6));
+    const elevation = Math.min(24, Math.max(6.5, boxSize.y * 0.7 + 4.5));
+
+    focusCameraPos.set(
+      focusTarget.x + offsetDir.x * distance,
+      elevation,
+      focusTarget.z + offsetDir.z * distance
+    );
+    isFocusing = true;
+    options?.onFocusStart?.();
+  }
+
+  function clearSelection() {
+    clearHighlight();
+    hideBuildingInfo();
+    isFocusing = false;
+  }
 
   canvas.addEventListener('pointerdown', (event) => {
     pointerDownX = event.clientX;
@@ -123,8 +173,34 @@ export function setupBuildingSelection(camera, renderer, buildings) {
     if (building) {
       highlight(building);
       showBuildingInfo(building.userData);
+      startFocus(building);
     } else {
       hideBuildingInfo();
+      isFocusing = false;
     }
   });
+
+  return {
+    update(deltaTime = 0.016) {
+      if (!isFocusing) return;
+
+      const dt = Math.min(Math.max(deltaTime || 0.016, 0.001), 0.1);
+      const alpha = 1 - Math.exp(-5.0 * dt);
+
+      camera.position.lerp(focusCameraPos, alpha);
+      if (controls && controls.target) {
+        controls.target.lerp(focusTarget, alpha);
+        controls.update?.();
+      } else {
+        camera.lookAt(focusTarget);
+      }
+
+      const camDist = camera.position.distanceTo(focusCameraPos);
+      const targetDist = controls?.target ? controls.target.distanceTo(focusTarget) : 0;
+      if (camDist < 0.08 && targetDist < 0.08) {
+        isFocusing = false;
+      }
+    },
+    clearSelection,
+  };
 }

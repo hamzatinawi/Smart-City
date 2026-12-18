@@ -36,15 +36,29 @@
       </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- TEAMMATE 3 UI HOOK: Traffic Light Controls -->
-    <!-- ========================================== -->
-    <div id="traffic-controls-panel" class="hud-section placeholder-box">
-      <h2>Traffic Control</h2>
-      <div id="traffic-buttons">
-        <!-- Teammate 3: Add traffic light control buttons here -->
-        <p class="placeholder-note">Traffic light controls will appear here.</p>
+    <!-- Part 2 Phase 2: Smart Grid Live Telemetry -->
+    <div id="smart-grid-panel" class="hud-section">
+      <h2>Smart Grid Telemetry</h2>
+      <div id="smart-grid-telemetry">
+        <dl class="grid-telemetry-list">
+          <dt>Generation</dt><dd id="grid-generation">5200 kW</dd>
+          <dt>Consumption</dt><dd id="grid-consumption">3560 kW</dd>
+          <dt>Grid Status</dt><dd id="grid-status" class="grid-status-optimal">Optimal</dd>
+        </dl>
       </div>
+    </div>
+
+    <!-- Traffic & City Controls -->
+    <div id="traffic-controls-panel" class="hud-section">
+      <h2>Traffic Control</h2>
+      <div id="traffic-buttons" class="hud-btn-grid">
+        <button id="btn-switch-lights" class="hud-btn" type="button">Switch Lights</button>
+        <button id="btn-toggle-auto" class="hud-btn is-active" type="button">Auto / Adaptive</button>
+        <button id="btn-emergency-demo" class="hud-btn hud-btn-emergency" type="button">Trigger Emergency Demo</button>
+        <button id="btn-drone-view" class="hud-btn" type="button">Drone View</button>
+        <button id="btn-smart-fog" class="hud-btn" type="button">Smart Fog</button>
+      </div>
+      <span id="traffic-mode-status" class="hud-status-line">Traffic: Auto / Adaptive</span>
     </div>
   </div>
 
